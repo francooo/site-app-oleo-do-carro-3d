@@ -38,7 +38,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
+  owner: "francooo",
   extra: {
-    eas: { projectId: process.env.EAS_PROJECT_ID },
+    // Projeto @francooo/fluido-facil no expo.dev (o ID não é segredo).
+    eas: { projectId: "7fe8a86c-a8fa-4768-bb3d-e654250b59de" },
   },
 });
