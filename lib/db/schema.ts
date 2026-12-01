@@ -606,3 +606,31 @@ export const curations = pgTable(
   },
   (table) => [index("curations_status_idx").on(table.status)],
 );
+
+// ---------------------------------------------------------------------------
+// App mobile (Expo): login pelo navegador → código de uso único (2 min) →
+// token do app. Só o hash SHA-256 de códigos e tokens fica no banco.
+// ---------------------------------------------------------------------------
+export const mobileAuthCodes = pgTable("mobile_auth_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});
+
+export const mobileSessions = pgTable(
+  "mobile_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [index("mobile_sessions_user_idx").on(table.userId)],
+);

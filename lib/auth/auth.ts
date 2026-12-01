@@ -37,11 +37,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const password = credentials?.password as string | undefined;
         if (!email || !password) return null;
 
-        const [user] = await db
-          .select()
-          .from(users)
-          .where(eq(users.email, email))
-          .limit(1);
+        const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
         if (!user?.passwordHash) return null;
 
         const bcrypt = await import("bcryptjs");

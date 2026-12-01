@@ -5,13 +5,14 @@ import { eq } from "drizzle-orm";
 import { AuthError } from "next-auth";
 
 import { signIn, signOut } from "@/lib/auth/auth";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { db } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 
 export type ActionState = { error?: string } | undefined;
 
-export async function signInWithGoogle() {
-  await signIn("google", { redirectTo: "/inicio" });
+export async function signInWithGoogle(formData?: FormData) {
+  await signIn("google", { redirectTo: safeNextPath(formData?.get("next")) });
 }
 
 // Sem try/catch: diferente de signIn("credentials", ...), não há um erro de
@@ -28,7 +29,7 @@ export async function authenticateWithCredentials(
     await signIn("credentials", {
       email: formData.get("email"),
       password: formData.get("password"),
-      redirectTo: "/inicio",
+      redirectTo: safeNextPath(formData.get("next")),
     });
   } catch (error) {
     // signIn() lança um redirect() internamente no sucesso — isso não é um
@@ -70,10 +71,16 @@ export async function registerUser(
   });
 
   try {
-    await signIn("credentials", { email, password, redirectTo: "/inicio" });
+    await signIn("credentials", {
+      email,
+      password,
+      redirectTo: safeNextPath(formData.get("next")),
+    });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Conta criada, mas não foi possível entrar automaticamente. Tente fazer login." };
+      return {
+        error: "Conta criada, mas não foi possível entrar automaticamente. Tente fazer login.",
+      };
     }
     throw error;
   }

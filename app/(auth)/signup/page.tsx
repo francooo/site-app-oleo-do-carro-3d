@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowRight, Mail } from "lucide-react";
-import Link from "next/link";
-import { useActionState } from "react";
+import { Suspense, useActionState } from "react";
 
 import { registerUser } from "@/lib/auth/actions";
+import { NextInput, NextLink } from "@/components/auth/next-input";
 import { FormError } from "@/components/ui/form-error";
 import { PasswordField } from "@/components/ui/password-field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -18,6 +18,9 @@ export default function SignupPage() {
       <h1 className="font-heading text-2xl font-bold tracking-tight">Criar conta</h1>
 
       <form action={formAction} className="flex flex-col gap-4">
+        <Suspense fallback={null}>
+          <NextInput />
+        </Suspense>
         <TextField
           label="E-mail"
           name="email"
@@ -61,12 +64,14 @@ export default function SignupPage() {
 
       <p className="text-foreground-muted text-center text-sm">
         Já tem conta?{" "}
-        <Link
-          href="/login"
-          className="text-accent-text font-medium underline-offset-4 hover:underline"
-        >
-          Entrar
-        </Link>
+        <Suspense fallback={null}>
+          <NextLink
+            href="/login"
+            className="text-accent-text font-medium underline-offset-4 hover:underline"
+          >
+            Entrar
+          </NextLink>
+        </Suspense>
       </p>
     </div>
   );

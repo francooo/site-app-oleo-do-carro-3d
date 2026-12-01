@@ -7,6 +7,7 @@ import { Suspense, useActionState } from "react";
 
 import { authenticateWithCredentials, signInWithGoogle } from "@/lib/auth/actions";
 import { buttonClasses } from "@/components/ui/button-styles";
+import { NextInput, NextLink } from "@/components/auth/next-input";
 import { FormError } from "@/components/ui/form-error";
 import { PasswordField } from "@/components/ui/password-field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -38,6 +39,9 @@ export default function LoginPage() {
       <h1 className="font-heading text-2xl font-bold tracking-tight">Entrar</h1>
 
       <form action={formAction} className="flex flex-col gap-4">
+        <Suspense fallback={null}>
+          <NextInput />
+        </Suspense>
         <TextField
           label="E-mail"
           name="email"
@@ -67,9 +71,17 @@ export default function LoginPage() {
         </SubmitButton>
       </form>
 
-      <Link href="/signup" className={`${buttonClasses("secondary", "lg")} w-full`}>
-        Cadastrar
-      </Link>
+      <Suspense
+        fallback={
+          <Link href="/signup" className={`${buttonClasses("secondary", "lg")} w-full`}>
+            Cadastrar
+          </Link>
+        }
+      >
+        <NextLink href="/signup" className={`${buttonClasses("secondary", "lg")} w-full`}>
+          Cadastrar
+        </NextLink>
+      </Suspense>
 
       <div className="text-foreground-muted flex items-center gap-3 text-xs">
         <div className="bg-border h-px flex-1" />
@@ -78,6 +90,9 @@ export default function LoginPage() {
       </div>
 
       <form action={signInWithGoogle}>
+        <Suspense fallback={null}>
+          <NextInput />
+        </Suspense>
         <button
           type="submit"
           className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-[#f4efe7] px-4 py-3 text-sm font-semibold text-[#1f1f1f] transition-colors hover:bg-white"

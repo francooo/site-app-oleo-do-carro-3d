@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "drizzle/**",
     "public/sw.js",
     "public/sw.js.map",
+    // App Expo: projeto próprio (mobile/), com lint e tsconfig dele.
+    "mobile/**",
   ]),
 ]);
 
