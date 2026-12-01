@@ -25,7 +25,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: BUNDLE_ID,
-    adaptiveIcon: { foregroundImage: "./assets/images/adaptive-icon.png", backgroundColor: "#11100f" },
+    adaptiveIcon: { foregroundImage: "./assets/images/adaptive-icon.png", backgroundColor: "#1a1816" },
     predictiveBackGestureEnabled: false,
   },
   web: { output: "single", favicon: "./assets/images/favicon.png" },
