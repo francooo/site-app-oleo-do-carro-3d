@@ -48,7 +48,13 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  // Login: um 401 ali é "senha errada", não "sessão expirada".
+  { session = true }: { session?: boolean } = {},
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -63,11 +69,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, "Sem conexão. Confira a internet e tente de novo.");
   }
   const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  if (res.status === 401) {
+  if (res.status === 401 && session) {
     onUnauthorized?.();
     throw new ApiError(401, "Sessão expirada. Entre de novo.");
   }
-  if (!res.ok && res.status !== 429 && res.status !== 422) {
+  if (!res.ok && res.status !== 429 && res.status !== 422 && res.status !== 401) {
     throw new ApiError(res.status, (data?.message as string) ?? "Algo deu errado. Tente de novo.", data);
   }
   if (!res.ok) {
@@ -174,6 +180,8 @@ export type CheckResult = "ok" | "baixo_completei" | "baixo_nao_completei";
 
 export const api = {
   exchangeCode: (code: string) => request<{ token: string }>("POST", "/api/v1/auth/exchange", { code }),
+  login: (email: string, password: string) =>
+    request<{ token: string }>("POST", "/api/v1/auth/login", { email, password }, { session: false }),
   logout: () => request<{ ok: true }>("POST", "/api/v1/auth/logout"),
   me: () =>
     request<{ user: { name: string | null; email: string | null; image: string | null } | null }>(

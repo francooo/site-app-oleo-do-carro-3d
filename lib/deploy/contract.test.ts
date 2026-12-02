@@ -140,7 +140,24 @@ describe("contrato app mobile ↔ site", () => {
   it("o login do site volta para /mobile/entrar", () => {
     expect(safeNextPath("/mobile/entrar")).toBe("/mobile/entrar");
     expect(read("app/mobile/entrar/route.ts")).toContain(
-      "/login?next=/mobile/entrar",
+      'const BACK = "/mobile/entrar"',
+    );
+  });
+
+  it("o link de volta do site (fluidofacil://…) tem tela no app", () => {
+    // Sem a tela, o Android abre o link e o app mostra "Unmatched Route".
+    const links = [
+      ...read("app/mobile/entrar/route.ts").matchAll(/fluidofacil:\/\/(\w+)/g),
+    ].map((m) => m[1]);
+    expect(links).toContain("auth");
+    for (const path of links) {
+      expect(
+        existsSync(join(ROOT, "mobile", "src", "app", `${path}.tsx`)),
+        `falta mobile/src/app/${path}.tsx`,
+      ).toBe(true);
+    }
+    expect(read("mobile/src/lib/auth.tsx")).toContain(
+      `"fluidofacil://${links[0]}"`,
     );
   });
 });

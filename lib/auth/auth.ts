@@ -4,6 +4,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 
+import { verifyCredentials } from "@/lib/auth/credentials";
 import { db } from "@/lib/db/client";
 import { accounts, sessions, users, verificationTokens } from "@/lib/db/schema";
 
@@ -32,20 +33,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: "E-mail" },
         password: { label: "Senha", type: "password" },
       },
-      authorize: async (credentials) => {
-        const email = credentials?.email as string | undefined;
-        const password = credentials?.password as string | undefined;
-        if (!email || !password) return null;
-
-        const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-        if (!user?.passwordHash) return null;
-
-        const bcrypt = await import("bcryptjs");
-        const valid = await bcrypt.compare(password, user.passwordHash);
-        if (!valid) return null;
-
-        return { id: user.id, email: user.email, name: user.name };
-      },
+      authorize: (credentials) =>
+        verifyCredentials(credentials?.email, credentials?.password),
     }),
   ],
   events: {

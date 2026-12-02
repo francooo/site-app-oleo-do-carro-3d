@@ -19,7 +19,11 @@ export async function createMobileAuthCode(userId: string) {
   const code = newSecret();
   await db
     .insert(mobileAuthCodes)
-    .values({ codeHash: hash(code), userId, expiresAt: new Date(Date.now() + CODE_TTL_MS) });
+    .values({
+      codeHash: hash(code),
+      userId,
+      expiresAt: new Date(Date.now() + CODE_TTL_MS),
+    });
   return code;
 }
 
@@ -38,8 +42,13 @@ export async function exchangeMobileAuthCode(code: string) {
     )
     .returning({ userId: mobileAuthCodes.userId });
   if (!row) return null;
+  return createMobileSession(row.userId);
+}
+
+/** Nova sessão do app para o usuário; devolve o token (só o hash fica no banco). */
+export async function createMobileSession(userId: string) {
   const token = newSecret();
-  await db.insert(mobileSessions).values({ userId: row.userId, tokenHash: hash(token) });
+  await db.insert(mobileSessions).values({ userId, tokenHash: hash(token) });
   return token;
 }
 
@@ -60,7 +69,12 @@ export async function getMobileUserId(request: Request) {
       lastUsedAt: mobileSessions.lastUsedAt,
     })
     .from(mobileSessions)
-    .where(and(eq(mobileSessions.tokenHash, hash(token)), isNull(mobileSessions.revokedAt)))
+    .where(
+      and(
+        eq(mobileSessions.tokenHash, hash(token)),
+        isNull(mobileSessions.revokedAt),
+      ),
+    )
     .limit(1);
   if (!row) return null;
   // Marca uso no máximo uma vez por hora (evita uma escrita por requisição).

@@ -57,6 +57,44 @@ const checks: Check[] = [
     },
   },
   {
+    // Botão "Entrar com Google" do app: vai direto ao Google.
+    name: "GET /mobile/entrar?via=google leva ao Google",
+    run: async () => {
+      const res = await call("/mobile/entrar?via=google");
+      const to = res.headers.get("location") ?? "";
+      return to.startsWith("https://accounts.google.com/")
+        ? null
+        : `veio ${res.status} → ${to.slice(0, 120)}`;
+    },
+  },
+  {
+    // Botão "Cadastrar" do app: cadastro do site, voltando para o app.
+    name: "GET /mobile/entrar?via=cadastro leva ao cadastro",
+    run: async () => {
+      const res = await call("/mobile/entrar?via=cadastro");
+      const to = decodeURIComponent(res.headers.get("location") ?? "");
+      return to.includes("/signup?next=/mobile/entrar")
+        ? null
+        : `veio ${res.status} → ${to}`;
+    },
+  },
+  {
+    name: "POST /api/v1/auth/login recusa senha errada",
+    run: async () =>
+      expectJsonError(
+        await call("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: "smoke-nao-existe@example.invalid",
+            password: "x",
+          }),
+        }),
+        401,
+        "invalid_credentials",
+      ),
+  },
+  {
     name: "GET /login?next=/mobile/entrar abre",
     run: async () => {
       const res = await call("/login?next=/mobile/entrar");
