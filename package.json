@@ -15,7 +15,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx --env-file=.env.local drizzle/seed.ts",
     "db:relink": "tsx --env-file=.env.local scripts/relink-vehicles.ts",
-    "curate": "tsx --env-file=.env.local scripts/curation-assistant.ts"
+    "curate": "tsx --env-file=.env.local scripts/curation-assistant.ts",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",

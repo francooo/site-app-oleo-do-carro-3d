@@ -1,1 +1,3 @@
-mobile
+# Só caminhos ancorados na raiz ("/..."). Sem a barra, "mobile" também tirava
+# do deploy app/mobile/entrar (login do app) — ver lib/deploy/contract.test.ts.
+/mobile

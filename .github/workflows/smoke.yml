@@ -1,0 +1,37 @@
+name: Smoke (produção)
+
+# Depois que a Vercel publica em produção, confere as rotas que o app mobile
+# usa (login /mobile/entrar e /api/v1). Pega o que só quebra no deploy, como
+# uma rota fora do .vercelignore. Também roda à mão ou todo dia às 9h (BRT).
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL do site
+        default: https://fluidofacil.vercel.app
+  schedule:
+    - cron: "0 12 * * *"
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm smoke "${{ inputs.url || 'https://fluidofacil.vercel.app' }}"

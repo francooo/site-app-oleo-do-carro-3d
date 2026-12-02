@@ -39,3 +39,32 @@ jobs:
           NEON_STORAGE_ACCESS_KEY_ID: "ci-placeholder"
           NEON_STORAGE_SECRET_ACCESS_KEY: "ci-placeholder"
         run: pnpm build
+
+  # App Expo (mobile/): tipos, lint, saúde do projeto e o bundle Android que
+  # vai no APK. O contrato com o site (rotas, deploy) roda em `pnpm test`.
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - run: npx tsc --noEmit
+
+      - run: npm run lint
+
+      - run: npx expo-doctor
+
+      - name: Bundle Android
+        env:
+          EXPO_PUBLIC_API_URL: https://fluidofacil.vercel.app
+        run: npx expo export --platform android --output-dir /tmp/expo-export
