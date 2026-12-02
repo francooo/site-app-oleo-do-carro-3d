@@ -2,7 +2,14 @@
 // Expo (ver docs/MOBILE-PARIDADE.md).
 
 /** Mesmos valores do enum `fuel_type` do banco (lib/db/schema.ts). */
-export const FUEL_TYPES = ["flex", "gasoline", "ethanol", "diesel", "hybrid", "electric"] as const;
+export const FUEL_TYPES = [
+  "flex",
+  "gasoline",
+  "ethanol",
+  "diesel",
+  "hybrid",
+  "electric",
+] as const;
 export type FuelType = (typeof FUEL_TYPES)[number];
 
 /** Rótulo completo (seletor e tela de confirmação). */
@@ -80,13 +87,19 @@ export type VehicleIdentity = {
 };
 
 /** "Fiat Uno 2016". */
-export function vehicleDisplayName(v: Pick<VehicleIdentity, "make" | "model" | "year">) {
+export function vehicleDisplayName(
+  v: Pick<VehicleIdentity, "make" | "model" | "year">,
+) {
   return `${v.make} ${v.model} ${v.year}`;
 }
 
 /** "1.0 Flex" — vazio quando nada foi informado. */
-export function vehicleEngineLabel(v: Pick<VehicleIdentity, "engineDisplacement" | "fuel">) {
-  return [v.engineDisplacement, v.fuel ? FUEL_SHORT_LABEL[v.fuel] : null].filter(Boolean).join(" ");
+export function vehicleEngineLabel(
+  v: Pick<VehicleIdentity, "engineDisplacement" | "fuel">,
+) {
+  return [v.engineDisplacement, v.fuel ? FUEL_SHORT_LABEL[v.fuel] : null]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export const CONFIRMATION_FIELD_LABEL = {
@@ -101,7 +114,9 @@ export type ConfirmationField = keyof typeof CONFIRMATION_FIELD_LABEL;
  * conteúdo §4: fluido é por veículo e versão, nunca só pelo nome comercial —
  * a confirmação avisa quando versão ou motorização estão incompletas.
  */
-export function missingConfirmationFields(v: VehicleIdentity): ConfirmationField[] {
+export function missingConfirmationFields(
+  v: VehicleIdentity,
+): ConfirmationField[] {
   const missing: ConfirmationField[] = [];
   if (!v.version?.trim()) missing.push("version");
   if (!v.engineDisplacement?.trim()) missing.push("engineDisplacement");
@@ -129,13 +144,17 @@ export type VehicleInput = {
   plate: string | null;
 };
 
-export type ParseResult = { ok: true; data: VehicleInput } | { ok: false; error: string };
+export type ParseResult =
+  { ok: true; data: VehicleInput } | { ok: false; error: string };
 
 /**
  * Valida o formulário de veículo (tela 01). Recebe um getter para funcionar
  * com FormData (web) e com objetos simples (API / Expo).
  */
-export function parseVehicleInput(get: (key: string) => unknown, now = new Date()): ParseResult {
+export function parseVehicleInput(
+  get: (key: string) => unknown,
+  now = new Date(),
+): ParseResult {
   const text = (key: string) => {
     const value = get(key);
     const s = typeof value === "string" ? value.trim() : "";
@@ -144,22 +163,31 @@ export function parseVehicleInput(get: (key: string) => unknown, now = new Date(
 
   const make = text("make");
   const model = text("model");
-  if (!make || !model) return { ok: false, error: "Informe a marca e o modelo do carro." };
+  if (!make || !model)
+    return { ok: false, error: "Informe a marca e o modelo do carro." };
   if (make.length > 40 || model.length > 60) {
     return { ok: false, error: "Marca ou modelo muito longos." };
   }
 
   const year = Number(text("year"));
-  if (!Number.isInteger(year) || year < MIN_VEHICLE_YEAR || year > maxVehicleYear(now)) {
+  if (
+    !Number.isInteger(year) ||
+    year < MIN_VEHICLE_YEAR ||
+    year > maxVehicleYear(now)
+  ) {
     return { ok: false, error: "Selecione o ano do carro." };
   }
 
   const version = text("version");
-  if (version && version.length > 60) return { ok: false, error: "Versão muito longa." };
+  if (version && version.length > 60)
+    return { ok: false, error: "Versão muito longa." };
 
   const engineDisplacement = text("engineDisplacement");
   if (engineDisplacement && !/^\d\.\d$/.test(engineDisplacement)) {
-    return { ok: false, error: "Motorização inválida. Use o formato 1.0, 1.6…" };
+    return {
+      ok: false,
+      error: "Motorização inválida. Use o formato 1.0, 1.6…",
+    };
   }
 
   const fuelRaw = text("fuel");
@@ -169,13 +197,18 @@ export function parseVehicleInput(get: (key: string) => unknown, now = new Date(
   const fuel = fuelRaw as FuelType | null;
 
   const acRaw = text("hasAirConditioning");
-  const hasAirConditioning = acRaw === "sim" ? true : acRaw === "nao" ? false : null;
+  const hasAirConditioning =
+    acRaw === "sim" ? true : acRaw === "nao" ? false : null;
 
   const kmRaw = text("currentKm");
   let currentKm: number | null = null;
   if (kmRaw) {
     currentKm = Number(kmRaw.replace(/\./g, ""));
-    if (!Number.isInteger(currentKm) || currentKm < 0 || currentKm > 2_000_000) {
+    if (
+      !Number.isInteger(currentKm) ||
+      currentKm < 0 ||
+      currentKm > 2_000_000
+    ) {
       return { ok: false, error: "Quilometragem inválida." };
     }
   }
@@ -202,4 +235,18 @@ export function vehicleImageKey(v: Pick<VehicleIdentity, "make" | "model">) {
   const model = v.model.trim().toLowerCase();
   if (make === "fiat" && /^uno\b/.test(model)) return "fiat-uno";
   return null;
+}
+
+/** Imagens curadas por modelo (renders do pacote Fluido Fácil), web e app. */
+export const VEHICLE_IMAGES: Record<
+  string,
+  { src: string; width: number; height: number }
+> = {
+  "fiat-uno": { src: "/brand/carros/fiat-uno.webp", width: 1100, height: 575 },
+};
+
+/** Imagem curada do carro, ou null (nunca a foto de outro modelo). */
+export function vehicleImage(v: Pick<VehicleIdentity, "make" | "model">) {
+  const key = vehicleImageKey(v);
+  return key ? (VEHICLE_IMAGES[key] ?? null) : null;
 }

@@ -115,7 +115,12 @@ const checks: Check[] = [
         "invalid_code",
       ),
   },
-  ...["/api/v1/me", "/api/v1/vehicles"].map((path) => ({
+  ...[
+    "/api/v1/me",
+    "/api/v1/vehicles",
+    "/api/v1/home",
+    "/api/v1/vehicle-form",
+  ].map((path) => ({
     name: `GET ${path} sem token → 401`,
     run: async () => expectJsonError(await call(path), 401, "unauthorized"),
   })),

@@ -1,13 +1,7 @@
 import { CarFront } from "lucide-react";
 import Image from "next/image";
 
-import { vehicleImageKey } from "@/lib/domain/vehicle";
-
-// Imagens curadas por modelo (renders do pacote Fluido Fácil). Carro sem
-// imagem própria recebe uma ilustração neutra — nunca a foto de outro modelo.
-const IMAGES: Record<string, { src: string; width: number; height: number }> = {
-  "fiat-uno": { src: "/brand/carros/fiat-uno.webp", width: 1100, height: 575 },
-};
+import { vehicleImage } from "@/lib/domain/vehicle";
 
 type VehicleImageProps = {
   make: string;
@@ -25,8 +19,7 @@ export function VehicleImage({
   priority = false,
   className = "",
 }: VehicleImageProps) {
-  const key = vehicleImageKey({ make, model });
-  const image = key ? IMAGES[key] : undefined;
+  const image = vehicleImage({ make, model });
 
   // A máscara apaga as bordas do render (fundo de estúdio) para o carro
   // "flutuar" sobre o card escuro, como nos mockups. Inline (não classe
@@ -67,7 +60,9 @@ export function VehicleImage({
       alt=""
       priority={priority}
       sizes={
-        variant === "hero" ? "(min-width: 768px) 640px, 100vw" : "(min-width: 768px) 360px, 60vw"
+        variant === "hero"
+          ? "(min-width: 768px) 640px, 100vw"
+          : "(min-width: 768px) 360px, 60vw"
       }
       style={maskStyle}
       className={`h-auto w-full object-contain ${className}`}

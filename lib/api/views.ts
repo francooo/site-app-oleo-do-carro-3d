@@ -1,13 +1,25 @@
 import { getPublishedCuration } from "@/lib/db/queries/curations";
 import type { Vehicle } from "@/lib/db/queries/vehicles";
-import { planEngine, planHotspots, planParts } from "@/lib/domain/bay-model";
+import {
+  getLayoutVisuals,
+  planEngine,
+  planHotspots,
+  planParts,
+} from "@/lib/domain/bay-model";
 import { sheetFromCuration } from "@/lib/domain/curation";
 import {
   FLUID_STATUS_LABEL,
   type FluidStatusEntry,
   summarizeVehicle,
 } from "@/lib/domain/fluid-status";
-import { vehicleDisplayName, vehicleEngineLabel } from "@/lib/domain/vehicle";
+import {
+  FUEL_LABEL,
+  joinFieldLabels,
+  missingConfirmationFields,
+  vehicleDisplayName,
+  vehicleEngineLabel,
+  vehicleImage,
+} from "@/lib/domain/vehicle";
 import { getVehicleFluidOverview } from "@/lib/fluids/vehicle-fluids";
 import { buildFluidViews } from "@/lib/fluids/view";
 
@@ -28,16 +40,32 @@ const status = (s: FluidStatusEntry) => ({
   lastCheckAt: s.lastCheckAt?.toISOString() ?? null,
 });
 
-export function vehicleSummary(v: Vehicle, statuses: FluidStatusEntry[] | undefined) {
+export function vehicleSummary(
+  v: Vehicle,
+  statuses: FluidStatusEntry[] | undefined,
+  request: Request,
+) {
   const list = statuses ?? [];
+  const image = vehicleImage(v);
   return {
     id: v.id,
     plate: v.plate,
     title: vehicleDisplayName(v),
     engineLabel: vehicleEngineLabel(v),
+    // Mesmos campos do formulário e da lista "ícone + valor" do site.
+    make: v.make,
+    model: v.model,
+    year: v.year,
     version: v.version,
+    engineDisplacement: v.engineDisplacement,
+    fuel: v.fuel,
+    fuelLabel: v.fuel ? FUEL_LABEL[v.fuel] : null,
+    hasAirConditioning: v.hasAirConditioning,
     currentKm: v.currentKm,
     confirmed: v.confirmedAt != null,
+    /** Campos que faltam para os dados técnicos ("versão e motorização"). */
+    missing: joinFieldLabels(missingConfirmationFields(v)) || null,
+    image: image ? { ...image, src: absoluteUrl(image.src, request) } : null,
     hasCatalog: v.engineId != null,
     summary: summarizeVehicle(list.map((s) => s.status)),
     statuses: list.map(status),
@@ -48,7 +76,11 @@ export function vehicleSummary(v: Vehicle, statuses: FluidStatusEntry[] | undefi
 const PHOTO_SIZE = { width: 960, height: 940 };
 
 /** Ficha completa do carro: fluidos + mapa (foto curada ou planta gerada). */
-export async function vehicleDetail(userId: string, vehicle: Vehicle, request: Request) {
+export async function vehicleDetail(
+  userId: string,
+  vehicle: Vehicle,
+  request: Request,
+) {
   const { sheet, statuses } = await getVehicleFluidOverview(userId, vehicle);
   const fluids = await buildFluidViews(vehicle, sheet, statuses);
   const layout = sheet?.layout ?? null;
@@ -56,9 +88,14 @@ export async function vehicleDetail(userId: string, vehicle: Vehicle, request: R
   const hotspots =
     layout?.hotspots
       .filter((h) => h.fluidType)
-      .map((h) => ({ code: h.fluidType!, x: Number(h.x), y: Number(h.y) })) ?? [];
+      .map((h) => ({ code: h.fluidType!, x: Number(h.x), y: Number(h.y) })) ??
+    [];
   const published = layout ? await getPublishedCuration(layout.code) : null;
-  const bay = published ? sheetFromCuration(published) : null;
+  // Mesma origem da web (mapa/page.tsx): cena 3D e planta 2D da ficha.
+  const { sheet: bay, scene } = getLayoutVisuals(
+    layout?.code,
+    published ? sheetFromCuration(published) : null,
+  );
 
   let map:
     | {
@@ -79,21 +116,36 @@ export async function vehicleDetail(userId: string, vehicle: Vehicle, request: R
   if (layout?.imageStoragePath && hotspots.length > 0) {
     map = {
       kind: "photo",
-      photo: { url: absoluteUrl(layout.imageStoragePath, request), ...PHOTO_SIZE },
+      photo: {
+        url: absoluteUrl(layout.imageStoragePath, request),
+        ...PHOTO_SIZE,
+      },
       hotspots,
     };
   } else if (bay) {
     map = {
       kind: "plan",
-      plan: { title: bay.title, engine: planEngine(bay), parts: planParts(bay) },
-      hotspots: planHotspots(bay).map((h) => ({ code: h.fluidType, x: h.x, y: h.y })),
+      plan: {
+        title: bay.title,
+        engine: planEngine(bay),
+        parts: planParts(bay),
+      },
+      hotspots: planHotspots(bay).map((h) => ({
+        code: h.fluidType,
+        x: h.x,
+        y: h.y,
+      })),
     };
   }
 
   return {
-    vehicle: vehicleSummary(vehicle, statuses),
+    vehicle: vehicleSummary(vehicle, statuses, request),
     source: fluids.find((f) => f.source)?.source?.name ?? null,
+    /** Há ficha técnica (mesmo sem mapa): muda o aviso do mapa vazio. */
+    hasSheet: sheet != null,
     map,
+    /** Cena 3D do cofre (lib/domain/engine-scene.ts), só quando há mapa. */
+    scene: map ? scene : null,
     fluids: fluids.map((f) => ({
       code: f.code,
       label: f.label,
@@ -114,7 +166,10 @@ export async function vehicleDetail(userId: string, vehicle: Vehicle, request: R
       content: {
         ...f.content,
         image: absoluteUrl(f.content.image, request),
-        steps: f.content.steps.map((s) => ({ ...s, image: absoluteUrl(s.image, request) })),
+        steps: f.content.steps.map((s) => ({
+          ...s,
+          image: absoluteUrl(s.image, request),
+        })),
       },
     })),
   };

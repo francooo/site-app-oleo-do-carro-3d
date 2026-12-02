@@ -1,137 +1,94 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { useCallback, type ComponentProps } from "react";
+import { Pressable, StyleSheet, Text } from "react-native";
 
-import { BayMapView, MapCaption } from "@/components/bay-map";
-import {
-  Button,
-  Card,
-  ErrorBox,
-  Fact,
-  FluidIcon,
-  Loading,
-  Screen,
-  StatusBadge,
-  Title,
-  text,
-} from "@/components/ui";
-import { ApiError, api, type FluidCode, type VehicleDetail } from "@/lib/api";
+import { Button, Card, ErrorBox, Loading, Screen, Title } from "@/components/ui";
+import { SpecList, VehicleContextBar, VehicleImage } from "@/components/vehicle";
+import { api } from "@/lib/api";
+import { useLoad } from "@/lib/use-load";
 import { colors } from "@/theme";
 
-// Mapa de fluidos do carro: planta/foto do cofre com os pontos, painel do
-// fluido escolhido e a lista (alternativa em texto ao mapa).
+// Resumo do carro (espelho de /veiculos/[id]): atalhos para o mapa e o
+// status, os dados conferidos e "Editar dados". Carro não confirmado vai
+// primeiro para a confirmação, como no site.
 export default function Veiculo() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [data, setData] = useState<VehicleDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<FluidCode | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      setData(await api.vehicle(id));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Não foi possível carregar o carro.");
-    }
-  }, [id]);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
+  const loader = useCallback(() => api.vehicle(id), [id]);
+  const { data, error, reload } = useLoad(loader, "Não foi possível carregar o carro.");
 
   if (error) {
     return (
       <Screen>
-        <ErrorBox message={error} onRetry={load} />
+        <ErrorBox message={error} onRetry={reload} />
       </Screen>
     );
   }
   if (!data) return <Loading />;
-
-  const fluid = data.fluids.find((f) => f.code === selected) ?? null;
-  const open = (code: FluidCode) =>
-    router.push({ pathname: "/veiculo/[id]/fluido/[code]", params: { id, code } });
+  const v = data.vehicle;
+  if (!v.confirmed) return <Redirect href={{ pathname: "/veiculo/[id]/confirmar", params: { id } }} />;
 
   return (
     <Screen>
-      <Title lead={data.vehicle.title} sub={[data.vehicle.engineLabel, data.vehicle.plate].filter(Boolean).join(" · ")} />
-      {data.source ? (
-        <Text style={[text.muted, { fontSize: 13 }]}>
-          Dados do {data.source}. Na dúvida, confira no manual do seu carro.
-        </Text>
-      ) : null}
-
-      {data.map ? (
-        <View style={{ gap: 8 }}>
-          <BayMapView map={data.map} fluids={data.fluids} selected={selected} onSelect={setSelected} />
-          <MapCaption kind={data.map.kind} />
-        </View>
-      ) : (
-        <Card style={{ gap: 6 }}>
-          <Text style={text.strong}>
-            {data.vehicle.hasCatalog
-              ? "O mapa do cofre deste carro está sendo montado"
-              : "Ainda não temos os dados deste carro"}
-          </Text>
-          <Text style={text.muted}>
-            {data.vehicle.hasCatalog
-              ? "A ficha já está pronta: abra cada fluido abaixo."
-              : "Ele entrou na nossa fila de curadoria. Enquanto isso, os guias abaixo valem para qualquer carro — confira sempre o manual do seu."}
-          </Text>
-        </Card>
-      )}
-
-      {fluid ? (
-        <Card style={{ gap: 10, borderColor: colors.accent }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <FluidIcon code={fluid.code} size={28} />
-            <Text style={[text.h2, { flex: 1 }]}>{fluid.label}</Text>
-            <StatusBadge status={fluid.status.status} label={fluid.status.label} />
-          </View>
-          {fluid.specification ? <Fact label="Qual usar" value={fluid.specification} /> : null}
-          {fluid.capacity ? <Fact label="Quanto cabe" value={fluid.capacity.value} /> : null}
-          <Fact label="Como verificar" value={fluid.content.howToCheck} />
-          <Button label="Ver instruções" icon="arrow-right" onPress={() => open(fluid.code)} />
-        </Card>
-      ) : data.map ? (
-        <Text style={[text.muted, { textAlign: "center" }]}>Toque num ponto âmbar para ver o fluido.</Text>
-      ) : null}
-
-      <Text style={text.h2}>Fluidos do seu carro</Text>
-      {data.fluids.map((f) => (
-        <Pressable
-          key={f.code}
-          accessibilityRole="button"
-          onPress={() => open(f.code)}
-          style={({ pressed }) => [styles.row, pressed && { borderColor: colors.accent }]}
-        >
-          <FluidIcon code={f.code} size={30} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={text.strong}>{f.label}</Text>
-            <Text style={[text.muted, { fontSize: 13 }]} numberOfLines={1}>
-              {f.content.howToCheck}
-            </Text>
-            <StatusBadge status={f.status.status} label={f.status.label} />
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={24} color={colors.accent} />
-        </Pressable>
-      ))}
+      <Title lead={v.title} />
+      <VehicleContextBar vehicle={v} />
+      <VehicleImage vehicle={v} height={150} />
+      <Shortcut
+        icon="map-outline"
+        label="Mapa de fluidos"
+        onPress={() => router.push({ pathname: "/veiculo/[id]/mapa", params: { id } })}
+      />
+      <Shortcut
+        icon="pulse"
+        label="Status dos fluidos"
+        onPress={() => router.push({ pathname: "/veiculo/[id]/status", params: { id } })}
+      />
+      <Card>
+        <SpecList vehicle={v} />
+      </Card>
+      <Button
+        label="Editar dados"
+        icon="pencil-outline"
+        variant="secondary"
+        onPress={() => router.push({ pathname: "/veiculo/[id]/editar", params: { id } })}
+      />
     </Screen>
   );
 }
 
+function Shortcut({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={onPress}
+      style={({ pressed }) => [styles.shortcut, pressed && { borderColor: colors.accent }]}
+    >
+      <MaterialCommunityIcons name={icon} size={26} color={colors.accent} />
+      <Text style={styles.shortcutText}>{label}</Text>
+      <MaterialCommunityIcons name="chevron-right" size={24} color={colors.accent} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  row: {
+  shortcut: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: 14,
+    minHeight: 64,
+    paddingHorizontal: 16,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceLow,
   },
+  shortcutText: { flex: 1, color: colors.foregroundStrong, fontSize: 17, fontWeight: "700" },
 });

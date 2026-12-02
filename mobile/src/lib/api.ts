@@ -97,14 +97,26 @@ export type StatusEntry = {
   lastCheckAt: string | null;
 };
 
+export type FuelType = "flex" | "gasoline" | "ethanol" | "diesel" | "hybrid" | "electric";
+
 export type VehicleSummary = {
   id: string;
   plate: string | null;
   title: string;
   engineLabel: string;
+  make: string;
+  model: string;
+  year: number;
   version: string | null;
+  engineDisplacement: string | null;
+  fuel: FuelType | null;
+  fuelLabel: string | null;
+  hasAirConditioning: boolean | null;
   currentKm: number | null;
   confirmed: boolean;
+  /** "versão e motorização" — o que falta para os dados técnicos. */
+  missing: string | null;
+  image: { src: string; width: number; height: number } | null;
   hasCatalog: boolean;
   summary: { status: FluidStatus; label: string };
   statuses: StatusEntry[];
@@ -152,11 +164,80 @@ export type FluidDetail = {
   };
 };
 
+export type Vec3 = readonly [number, number, number];
+
+export type ScenePart = {
+  id: string;
+  shape: "box" | "rounded" | "cylinder";
+  position: Vec3;
+  /** box/rounded: largura, altura, profundidade. cylinder: raio, altura, raio. */
+  size: Vec3;
+  rotation?: Vec3;
+  color: string;
+  metalness?: number;
+  roughness?: number;
+  emissive?: string;
+};
+
+export type FillPoint =
+  | {
+      fluid: string;
+      kind: "tank";
+      position: Vec3;
+      size: Vec3;
+      capColor: string;
+      liquidColor: string;
+      level: number;
+    }
+  | { fluid: string; kind: "dipstick"; position: Vec3; color: string };
+
+/** Cena 3D do cofre (lib/domain/engine-scene.ts do site). */
+export type EngineScene = {
+  layoutCode: string;
+  caption: string;
+  camera: { position: Vec3; target: Vec3 };
+  parts: ScenePart[];
+  hoses: { id: string; points: Vec3[]; radius: number }[];
+  fillPoints: FillPoint[];
+};
+
 export type VehicleDetail = {
   vehicle: VehicleSummary;
   source: string | null;
+  /** Há ficha técnica (mesmo sem mapa): muda o aviso do mapa vazio. */
+  hasSheet: boolean;
   map: BayMap | null;
+  scene: EngineScene | null;
   fluids: FluidDetail[];
+};
+
+export type Home = {
+  firstName: string | null;
+  vehicle: VehicleSummary | null;
+  dashboard: { code: FluidCode; label: string; status: FluidStatus; statusLabel: string }[];
+  /** Sem confirmação, os cards não abrem o fluido (como no site). */
+  dashboardLinks: boolean;
+  learn: { title: string; image: string }[];
+};
+
+export type VehicleFormOptions = {
+  makes: string[];
+  years: number[];
+  engineDisplacements: string[];
+  fuels: { value: FuelType; label: string }[];
+};
+
+/** Campos do formulário do carro (mesmos nomes do formulário do site). */
+export type VehicleFormInput = {
+  make: string;
+  model: string;
+  year: string;
+  version: string;
+  engineDisplacement: string;
+  fuel: string;
+  hasAirConditioning: "sim" | "nao" | "";
+  currentKm: string;
+  plate: string;
 };
 
 export type FipeVersion = { code: string; name: string; fuel: string | null; score: number };
@@ -169,6 +250,16 @@ export type PlateLookup =
       title: string | null;
       vehicle: { make: string; model: string; modelYear: number | null; fipeVersions: FipeVersion[] } | null;
       versionChoice: { chosen: FipeVersion | null; ambiguous: boolean; options: FipeVersion[] } | null;
+      /** Ficha "É este carro?" já montada pelo servidor, como na web. */
+      spec: {
+        make: string;
+        model: string;
+        year: number;
+        version: string | null;
+        engineDisplacement: string | null;
+        fuelLabel: string | null;
+        image: { src: string; width: number; height: number } | null;
+      } | null;
     }
   | { status: "invalid" | "not_found" | "unavailable" | "limit" | "not_configured"; plate: string };
 
@@ -188,7 +279,18 @@ export const api = {
       "GET",
       "/api/v1/me",
     ),
-  vehicles: () => request<{ vehicles: VehicleSummary[] }>("GET", "/api/v1/vehicles"),
+  home: () => request<Home>("GET", "/api/v1/home"),
+  vehicles: () =>
+    request<{ selectedId: string | null; vehicles: VehicleSummary[] }>("GET", "/api/v1/vehicles"),
+  selectVehicle: (id: string) =>
+    request<{ confirmed: boolean }>("POST", `/api/v1/vehicles/${id}/select`),
+  vehicleForm: () => request<VehicleFormOptions>("GET", "/api/v1/vehicle-form"),
+  createManualVehicle: (input: VehicleFormInput) =>
+    request<{ vehicleId: string }>("POST", "/api/v1/vehicles/manual", input),
+  updateVehicle: (id: string, input: VehicleFormInput) =>
+    request<{ ok: true }>("PATCH", `/api/v1/vehicles/${id}`, input),
+  confirmVehicleData: (id: string) =>
+    request<{ ok: true }>("POST", `/api/v1/vehicles/${id}/confirm`),
   vehicle: (id: string) => request<VehicleDetail>("GET", `/api/v1/vehicles/${id}`),
   lookupPlate: async (plate: string): Promise<PlateLookup> => {
     try {
