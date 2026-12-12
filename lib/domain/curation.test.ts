@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CURATIONS } from "@/content/curadoria";
 
 import {
+  baseModel,
   curationFromQueue,
   emptyCuration,
   pointFromFigureClick,
@@ -110,5 +111,36 @@ describe("curationFromQueue", () => {
   it("os códigos sugeridos passam na validação de formato", () => {
     const errors = validateCuration(curationFromQueue(cruze));
     expect(errors.some((e) => e.startsWith("Código"))).toBe(false);
+  });
+});
+
+describe("baseModel", () => {
+  it.each([
+    ["Cruze Ltz Hb At", "Cruze"],
+    ["Onix Plus Ltz", "Onix Plus"],
+    ["Uno Mille Economy", "Uno Mille"],
+    ["Gol", "Gol"],
+    ["HB20 1.0 Sense", "HB20"],
+    ["Ltz", "Ltz"],
+  ])("%s → %s", (model, expected) => {
+    expect(baseModel(model)).toBe(expected);
+  });
+
+  it("o Cruze da fila vira curadoria do Cruze 1.4 Turbo", () => {
+    const c = curationFromQueue({
+      make: "Chevrolet",
+      model: "Cruze Ltz Hb At",
+      engineDisplacement: "1.4",
+      fuel: "flex",
+      yearFrom: 2018,
+      yearTo: 2018,
+      versions: ["CRUZE LTZ 1.4 16V Turbo Flex 4p Aut."],
+    });
+    expect(c.trims[0]).toMatchObject({ make: "Chevrolet", model: "Cruze" });
+    expect(c.layout).toMatchObject({
+      code: "chevrolet-cruze-1.4-turbo",
+      title: "Cofre do Chevrolet Cruze 1.4 Turbo",
+    });
+    expect(c.engine.aspiration).toBe("turbo");
   });
 });

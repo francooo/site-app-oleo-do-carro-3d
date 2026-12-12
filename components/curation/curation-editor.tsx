@@ -58,6 +58,8 @@ export function CurationEditor({
   const [sourceText, setSourceText] = useState("");
   const [draft, setDraft] = useState<CurationDraft | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: ReactNode } | null>(null);
+  /** Aviso no formulário depois de "Começar curadoria" na fila. */
+  const [started, setStarted] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const errors = useMemo(() => validateCuration(c), [c]);
@@ -147,6 +149,17 @@ export function CurationEditor({
                       setDraft(null);
                       setMessage(null);
                       setConfirming(false);
+                      setStarted(
+                        found
+                          ? `Abrimos a curadoria que já existe para ${draft.layout.title.replace(/^Cofre do /, "")}. Continue de onde parou.`
+                          : `Curadoria do ${draft.layout.title.replace(/^Cofre do /, "")} começada com os dados do cadastro. Confira marca, modelo e anos, e complete o resto com o manual.`,
+                      );
+                      // O formulário fica abaixo da fila: leva o curador até ele.
+                      requestAnimationFrame(() =>
+                        document
+                          .getElementById("carro-e-fonte")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                      );
                     }}
                     className={`${buttonClasses("secondary")} min-h-10 px-4 text-sm`}
                   >
@@ -170,6 +183,7 @@ export function CurationEditor({
               onClick={() => {
                 setC(structuredClone(r.data));
                 setLive(liveSnapshot(r));
+                setStarted(null);
                 setDraft(null);
                 setMessage(null);
                 setConfirming(false);
@@ -197,6 +211,7 @@ export function CurationEditor({
             onClick={() => {
               setC(emptyCuration());
               setLive(null);
+              setStarted(null);
               setDraft(null);
               setMessage(null);
               setConfirming(false);
@@ -208,7 +223,15 @@ export function CurationEditor({
         </div>
       </Section>
 
-      <Section title="1. Carro e fonte">
+      <Section title="1. Carro e fonte" id="carro-e-fonte">
+        {started ? (
+          <p
+            role="status"
+            className="border-accent/50 bg-accent/10 text-foreground rounded-xl border px-4 py-3 text-sm"
+          >
+            {started}
+          </p>
+        ) : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Código do layout (ex.: vw-gol-g6)">
             <input
@@ -757,9 +780,12 @@ export function CurationEditor({
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="border-copper/40 bg-surface-low/60 flex flex-col gap-3 rounded-2xl border p-5">
+    <section
+      id={id}
+      className="border-copper/40 bg-surface-low/60 flex scroll-mt-6 flex-col gap-3 rounded-2xl border p-5"
+    >
       <h2 className="font-heading text-foreground-strong text-lg font-bold">{title}</h2>
       {children}
     </section>

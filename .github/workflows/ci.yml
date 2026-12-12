@@ -62,7 +62,21 @@ jobs:
 
       - run: npm run lint
 
-      - run: npx expo-doctor
+      # Saúde do projeto. A comparação com as versões MAIS NOVAS da Expo fica
+      # de fora daqui: cada patch que a Expo lança derrubava o CI sem nenhuma
+      # mudança no código. Ela roda no passo seguinte só como aviso.
+      - name: expo-doctor
+        env:
+          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: "1"
+        run: npx expo-doctor
+
+      - name: Versões do SDK (aviso)
+        continue-on-error: true
+        run: |
+          if ! npx expo install --check; then
+            echo "::warning title=Expo desatualizado::Há versões novas do SDK. Rode 'npx expo install --fix' em mobile/ antes do próximo APK."
+            exit 1
+          fi
 
       - name: Bundle Android
         env:

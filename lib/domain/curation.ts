@@ -196,13 +196,39 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9.]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+// Palavras de acabamento/câmbio/carroceria que às vezes vêm grudadas no
+// modelo do cadastro ("Cruze Ltz Hb At"). Lista curta e conservadora: o
+// resultado é só sugestão, o curador confere.
+const TRIM_WORDS = new Set([
+  "l", "lt", "ltz", "ls", "lx", "lxs", "ex", "exl", "exr", "premier", "activ", "midnight",
+  "hb", "hatch", "sedan", "sd", "at", "aut", "mt", "mec", "cvt", "flex", "turbo", "tb",
+  "sport", "sense", "comfort", "highline", "comfortline", "trendline", "attractive",
+  "drive", "joy", "vivace", "economy", "essence", "sx", "gl", "gls", "glx", "xei", "xli",
+  "gli", "se", "limited", "titanium", "freestyle", "touring", "rs", "gt", "gts",
+]);
+
+/**
+ * Modelo sem o acabamento que veio junto no cadastro: "Cruze Ltz Hb At" →
+ * "Cruze"; "Onix Plus Ltz" → "Onix Plus". Para na primeira palavra de
+ * acabamento ou com número (1.4, 16V). Nunca devolve vazio. O vínculo
+ * depois aceita "Cruze LTZ" para o modelo curado "Cruze".
+ */
+export function baseModel(model: string) {
+  const parts = model.trim().split(/\s+/);
+  const cut = parts.findIndex(
+    (w, i) => i > 0 && (TRIM_WORDS.has(w.toLowerCase()) || /\d/.test(w)),
+  );
+  return (cut === -1 ? parts : parts.slice(0, cut)).join(" ");
+}
+
 /**
  * "Começar curadoria" a partir da fila: preenche só o que o cadastro já diz
  * (marca, modelo, anos, cilindrada, combustível e um código sugerido). Tudo
  * que é técnico — aspiração, fluidos, páginas, pontos — fica vazio para o
  * curador tirar do manual (nunca inventar valor).
  */
-export function curationFromQueue(car: QueuedCar): CurationFile {
+export function curationFromQueue(queued: QueuedCar): CurationFile {
+  const car = { ...queued, model: baseModel(queued.model) };
   const c = emptyCuration();
   const displacement = car.engineDisplacement ?? "";
   const fuel = (CURATION_FUELS as readonly string[]).includes(car.fuel ?? "")

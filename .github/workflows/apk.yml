@@ -1,0 +1,78 @@
+name: APK (EAS Build)
+
+# Gera o APK do app pelo EAS (servidores da Expo) a partir do GitHub.
+# Disparo manual: Actions → "APK (EAS Build)" → Run workflow.
+# Precisa do segredo EXPO_TOKEN (expo.dev → Account settings → Access tokens).
+# Antes de pedir o build, roda as mesmas checagens do job mobile do CI —
+# APK quebrado não entra na fila do EAS.
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Perfil do eas.json
+        type: choice
+        options: [preview, production]
+        default: preview
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Confere o token da Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error title=EXPO_TOKEN ausente::Crie um token em expo.dev (Account settings → Access tokens) e salve em Settings → Secrets and variables → Actions como EXPO_TOKEN."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci
+
+      - run: npx tsc --noEmit
+
+      - run: npm run lint
+
+      - name: expo-doctor
+        env:
+          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: "1"
+        run: npx expo-doctor
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # --no-wait: o build roda no EAS (sem gastar minutos do GitHub esperando
+      # a fila). O link do build e do APK fica no resumo deste workflow.
+      - name: Pede o build no EAS
+        run: |
+          eas build --platform android --profile "${{ inputs.profile }}" \
+            --non-interactive --no-wait --json > build.json
+          id=$(node -e "console.log(require('./build.json')[0].id)")
+          url="https://expo.dev/accounts/francooo/projects/fluido-facil/builds/$id"
+          {
+            echo "## APK em construção no EAS"
+            echo ""
+            echo "Perfil: \`${{ inputs.profile }}\` · commit \`${GITHUB_SHA::7}\`"
+            echo ""
+            echo "Acompanhe e baixe aqui (botão Install / QR code): $url"
+            echo ""
+            echo "O APK fica pronto quando o build sair da fila do EAS."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Build: $url"
