@@ -173,3 +173,64 @@ export function emptyCuration(): CurationFile {
     })),
   };
 }
+
+/** Carro da fila de curadoria (agregado de lib/db/queries/curation-queue.ts). */
+export type QueuedCar = {
+  make: string;
+  model: string;
+  engineDisplacement: string | null;
+  fuel: string | null;
+  yearFrom: number;
+  yearTo: number;
+  versions: string[];
+};
+
+const CURATION_FUELS = ["flex", "gasoline", "ethanol", "diesel"] as const;
+const TURBO_HINT = /\b(tb|turbo|tsi|tgdi|t-?gdi|t200|t270|tfsi|ecoboost)\b/i;
+
+const slug = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/**
+ * "Começar curadoria" a partir da fila: preenche só o que o cadastro já diz
+ * (marca, modelo, anos, cilindrada, combustível e um código sugerido). Tudo
+ * que é técnico — aspiração, fluidos, páginas, pontos — fica vazio para o
+ * curador tirar do manual (nunca inventar valor).
+ */
+export function curationFromQueue(car: QueuedCar): CurationFile {
+  const c = emptyCuration();
+  const displacement = car.engineDisplacement ?? "";
+  const fuel = (CURATION_FUELS as readonly string[]).includes(car.fuel ?? "")
+    ? (car.fuel as CurationFile["engine"]["fuelType"])
+    : "flex";
+  // Só sugere turbo quando a versão cadastrada diz; o curador confirma no manual.
+  const turbo = car.versions.some((v) => TURBO_HINT.test(v));
+  const name =
+    `${car.make} ${car.model} ${displacement}${turbo ? " Turbo" : ""}`.trim();
+
+  c.layout.code = slug(
+    `${car.make}-${car.model}-${displacement}${turbo ? "-turbo" : ""}`,
+  );
+  c.layout.title = `Cofre do ${name}`;
+  c.engine.code = slug(
+    `${car.make}-${displacement}${turbo ? "-turbo" : ""}-${fuel}`,
+  );
+  c.engine.displacement = displacement;
+  c.engine.fuelType = fuel;
+  c.engine.aspiration = turbo ? "turbo" : null;
+  c.trims = [
+    {
+      make: car.make,
+      model: car.model,
+      yearFrom: car.yearFrom,
+      yearTo: car.yearTo,
+      hint: car.versions.join(", "),
+    },
+  ];
+  return c;
+}

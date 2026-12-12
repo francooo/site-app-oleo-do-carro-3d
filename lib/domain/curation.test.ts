@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { CURATIONS } from "@/content/curadoria";
 
-import { emptyCuration, pointFromFigureClick, validateCuration } from "./curation";
+import {
+  curationFromQueue,
+  emptyCuration,
+  pointFromFigureClick,
+  validateCuration,
+} from "./curation";
 
 describe("arquivos de curadoria", () => {
   it.each(CURATIONS.map((c) => [c.layout.code, c] as const))("%s é válido", (_code, c) => {
@@ -48,5 +53,62 @@ describe("pointFromFigureClick", () => {
   it("limita cliques fora da imagem e usa o nome do item", () => {
     const p = pointFromFigureClick("battery", 120, -5, 7);
     expect(p).toMatchObject({ x: 1, depth: 1, label: "Bateria", figureRef: 7, height: "mid" });
+  });
+});
+
+describe("curationFromQueue", () => {
+  const cruze = {
+    make: "Chevrolet",
+    model: "Cruze",
+    engineDisplacement: "1.4",
+    fuel: "flex",
+    yearFrom: 2018,
+    yearTo: 2018,
+    versions: ["Ltz Hb At"],
+  };
+
+  it("preenche só o que o cadastro diz", () => {
+    const c = curationFromQueue(cruze);
+    expect(c.layout).toMatchObject({
+      code: "chevrolet-cruze-1.4",
+      title: "Cofre do Chevrolet Cruze 1.4",
+    });
+    expect(c.engine).toMatchObject({
+      code: "chevrolet-1.4-flex",
+      displacement: "1.4",
+      fuelType: "flex",
+      aspiration: null,
+    });
+    expect(c.trims).toEqual([
+      {
+        make: "Chevrolet",
+        model: "Cruze",
+        yearFrom: 2018,
+        yearTo: 2018,
+        hint: "Ltz Hb At",
+      },
+    ]);
+    // Nada técnico inventado: fluidos e pontos vazios, fonte em branco.
+    expect(c.points).toEqual([]);
+    expect(
+      c.fluids.every((f) => f.specification === "" && f.volumeMl == null),
+    ).toBe(true);
+    expect(c.source.name).toBe("");
+  });
+
+  it("sugere turbo só quando a versão cadastrada diz", () => {
+    const c = curationFromQueue({
+      ...cruze,
+      model: "Onix",
+      engineDisplacement: "1.0",
+      versions: ["LTZ 1.0 Turbo"],
+    });
+    expect(c.engine.aspiration).toBe("turbo");
+    expect(c.layout.code).toBe("chevrolet-onix-1.0-turbo");
+  });
+
+  it("os códigos sugeridos passam na validação de formato", () => {
+    const errors = validateCuration(curationFromQueue(cruze));
+    expect(errors.some((e) => e.startsWith("Código"))).toBe(false);
   });
 });

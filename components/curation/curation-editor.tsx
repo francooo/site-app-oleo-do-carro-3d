@@ -10,6 +10,7 @@ import { buttonClasses } from "@/components/ui/button-styles";
 import { Hotspot } from "@/components/ui/hotspot";
 import type { CurationDraft } from "@/lib/ai/curation-assistant";
 import { draftFluids, publish, saveDraft } from "@/lib/curation/actions";
+import type { CurationQueueEntry } from "@/lib/db/queries/curation-queue";
 import type { CurationRow } from "@/lib/db/queries/curations";
 import { planEngine, planHotspots, planParts, sceneFromSheet } from "@/lib/domain/bay-model";
 import { BAY_ITEM_FLUID, type BayItem, type BayPoint } from "@/lib/domain/bay-positions";
@@ -17,6 +18,7 @@ import {
   BAY_ITEMS,
   type CurationFile,
   type CurationFluid,
+  curationFromQueue,
   emptyCuration,
   pointFromFigureClick,
   sheetFromCuration,
@@ -34,15 +36,21 @@ const FLUID_LABEL = Object.fromEntries(TRACKED_FLUIDS.map((f) => [f.code, f.labe
 // fluidos (com rascunho por IA) → prévia ao vivo → salvar o arquivo.
 export function CurationEditor({
   existing,
+  queue,
   curatorEmail,
 }: {
   existing: CurationRow[];
+  /** Carros cadastrados esperando um motor curado (lib/db/queries/curation-queue.ts). */
+  queue: CurationQueueEntry[];
   curatorEmail: string;
 }) {
   const [c, setC] = useState<CurationFile>(() =>
     structuredClone(existing[0]?.data ?? emptyCuration()),
   );
   const [confirming, setConfirming] = useState(false);
+  // O que está no app agora (JSON), para não oferecer "Publicar" de novo
+  // quando nada mudou desde a última publicação.
+  const [live, setLive] = useState<string | null>(() => liveSnapshot(existing[0]));
   const [figure, setFigure] = useState<string | null>(null);
   const [item, setItem] = useState<BayItem>("washer");
   const [height, setHeight] = useState<BayPoint["height"]>("mid");
@@ -53,6 +61,7 @@ export function CurationEditor({
   const [pending, start] = useTransition();
 
   const errors = useMemo(() => validateCuration(c), [c]);
+  const upToDate = live != null && live === JSON.stringify(c);
   const sheet = useMemo(() => sheetFromCuration(c), [c]);
   const scene = useMemo(() => sceneFromSheet(sheet), [sheet]);
 
@@ -98,6 +107,58 @@ export function CurationEditor({
 
   return (
     <div className="mt-6 flex flex-col gap-8">
+      <Section title={`Fila de curadoria (${queue.length})`}>
+        <p className="text-foreground-muted text-xs">
+          Carros que os usuários cadastraram e ainda não têm ficha — os com mais gente esperando
+          primeiro. Ao publicar o motor, eles ganham o mapa na hora.
+        </p>
+        {queue.length === 0 ? (
+          <p className="text-foreground text-sm">Nenhum carro esperando curadoria.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {queue.map((q) => {
+              const years = q.yearFrom === q.yearTo ? q.yearFrom : `${q.yearFrom}–${q.yearTo}`;
+              return (
+                <li
+                  key={`${q.make}|${q.model}|${q.engineDisplacement}|${q.fuel}`}
+                  className="border-border bg-surface-lowest/60 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-foreground-strong font-semibold">
+                      {q.make} {q.model} {q.engineDisplacement ?? "?"} · {q.fuel ?? "combustível ?"}{" "}
+                      · {years}
+                    </p>
+                    <p className="text-foreground-muted text-xs">
+                      {q.waiting} {q.waiting === 1 ? "carro esperando" : "carros esperando"}
+                      {q.versions.length ? ` · versões: ${q.versions.join(", ")}` : ""}
+                      {q.engineDisplacement && q.fuel
+                        ? ""
+                        : " · falta motorização ou combustível no cadastro: não vai vincular sozinho"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const draft = curationFromQueue(q);
+                      // Já existe curadoria com esse código: abre ela em vez de começar outra.
+                      const found = existing.find((r) => r.layoutCode === draft.layout.code);
+                      setC(structuredClone(found?.data ?? draft));
+                      setLive(found ? liveSnapshot(found) : null);
+                      setDraft(null);
+                      setMessage(null);
+                      setConfirming(false);
+                    }}
+                    className={`${buttonClasses("secondary")} min-h-10 px-4 text-sm`}
+                  >
+                    Começar curadoria
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
+
       <Section title="Carros cadastrados">
         <p className="text-foreground-muted text-xs">Você está como {curatorEmail}.</p>
         <div className="flex flex-wrap items-center gap-2">
@@ -108,6 +169,7 @@ export function CurationEditor({
               aria-pressed={c.layout.code === r.layoutCode}
               onClick={() => {
                 setC(structuredClone(r.data));
+                setLive(liveSnapshot(r));
                 setDraft(null);
                 setMessage(null);
                 setConfirming(false);
@@ -134,6 +196,7 @@ export function CurationEditor({
             type="button"
             onClick={() => {
               setC(emptyCuration());
+              setLive(null);
               setDraft(null);
               setMessage(null);
               setConfirming(false);
@@ -629,6 +692,7 @@ export function CurationEditor({
                   start(async () => {
                     const r = await publish(c);
                     setConfirming(false);
+                    if (r.ok) setLive(JSON.stringify(c));
                     setMessage(
                       r.ok
                         ? {
@@ -654,11 +718,20 @@ export function CurationEditor({
                 Cancelar
               </button>
             </>
+          ) : upToDate ? (
+            <span className="text-success inline-flex min-h-14 items-center gap-2 px-2 font-semibold">
+              <Check className="h-5 w-5" strokeWidth={2.4} aria-hidden="true" />
+              Publicado — nada novo para publicar
+            </span>
           ) : (
             <button
               type="button"
               disabled={pending || errors.length > 0}
-              onClick={() => setConfirming(true)}
+              onClick={() => {
+                // A mensagem da publicação anterior sai, para não parecer que já publicou.
+                setMessage(null);
+                setConfirming(true);
+              }}
               className={`${buttonClasses("primary", "lg")} px-6 disabled:opacity-50`}
             >
               Publicar
@@ -780,4 +853,9 @@ function FluidForm({
       </Field>
     </fieldset>
   );
+}
+
+/** JSON do que está publicado, quando o registro não tem alterações pendentes. */
+function liveSnapshot(r: CurationRow | undefined) {
+  return r?.status === "published" && !r.hasUnpublishedChanges ? JSON.stringify(r.data) : null;
 }

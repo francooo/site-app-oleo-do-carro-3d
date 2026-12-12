@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { CurationEditor } from "@/components/curation/curation-editor";
 import { getCuratorSession } from "@/lib/auth/curator";
+import { listCurationQueue } from "@/lib/db/queries/curation-queue";
 import { listCurations } from "@/lib/db/queries/curations";
 
 export const metadata: Metadata = { title: "Curadoria", robots: { index: false } };
@@ -14,7 +15,7 @@ export default async function CuradoriaPage() {
   const curator = await getCuratorSession();
   if (!curator) notFound();
 
-  const rows = await listCurations();
+  const [rows, queue] = await Promise.all([listCurations(), listCurationQueue()]);
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 md:py-10">
       <h1 className="font-heading text-foreground-strong text-3xl font-extrabold tracking-tight">
@@ -25,7 +26,7 @@ export default async function CuradoriaPage() {
         no seu navegador — o app publica apenas as posições, redesenhadas. Salve como rascunho
         quantas vezes quiser; o carro só aparece para os usuários quando você publicar.
       </p>
-      <CurationEditor existing={rows} curatorEmail={curator.email} />
+      <CurationEditor existing={rows} queue={queue} curatorEmail={curator.email} />
     </main>
   );
 }
