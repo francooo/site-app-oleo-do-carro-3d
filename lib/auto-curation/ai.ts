@@ -205,8 +205,9 @@ Responda só com JSON: {"source":{"title":string,"url":string},"cylinders":numbe
 const LEGEND_SYNONYMS: Record<string, string> = {
   washer: "reservatório do fluido/líquido do lavador ou limpador do para-brisa",
   coolant: "reservatório de expansão / do líquido de arrefecimento ou resfriamento",
-  oil_dipstick: "vareta (de nível) do óleo",
-  oil_cap: "tampa de abastecimento do óleo / \"óleo do motor\"",
+  oil_dipstick:
+    "vareta (de nível) do óleo; se a legenda só diz \"Óleo do motor\" (sem separar vareta e tampa), use este código",
+  oil_cap: "tampa / bocal de abastecimento do óleo (só quando a legenda separa da vareta)",
   brake: "reservatório do fluido de freio(s)",
   air_filter: "filtro de ar / filtro-limpador de ar",
   battery: "bateria (o bloco da bateria)",
@@ -237,7 +238,7 @@ ${legendText.slice(0, 2000)}
 Passos:
 1. Pela legenda, descubra qual número corresponde a cada código abaixo (use só os que a legenda cita):
 ${items}
-2. Para cada número, siga a linha indicadora a partir do número até a PONTA da linha, que toca a peça. Dê a posição da PEÇA (ponta da linha), nunca a posição do número.
+2. Para cada número, ache a PEÇA: se houver linha indicadora, siga do número até a PONTA da linha; se o número estiver num círculo sem linha, a peça é a que está colada ao número. Dê a posição da PEÇA, nunca a do número. Se a página tiver mais de uma figura, use só a figura geral do cofre (a maior, com os números da legenda).
 3. Dê também o retângulo da figura (a foto/desenho do cofre, sem o texto da página).
 
 Coordenadas em % da IMAGEM INTEIRA: xPct 0 = borda esquerda, 100 = direita; yPct 0 = topo, 100 = base.

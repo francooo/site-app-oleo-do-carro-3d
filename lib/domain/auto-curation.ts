@@ -125,21 +125,26 @@ type Term = [RegExp, number];
 const FIGURE_TITLE: Term[] = [
   [/visao geral do (compartimento do motor|cofre)/g, 10],
   [/vista do (compartimento|cofre)/g, 8],
+  // Fiat: figura do cofre numerada na abertura de "Verificação dos níveis".
+  [/verificacao dos niveis/g, 8],
+  [/vao do motor/g, 3],
   [/compartimento do motor/g, 2],
   [/cofre do motor/g, 2],
 ];
+/** Só "compartimento do motor" no meio do texto não basta (ex.: página de lavagem). */
+const MIN_FIGURE_TITLE = 4;
 const LEGEND_ITEMS: RegExp[] = [
-  /reservatorio d[oe] (fluido|liquido)? ?(d[oe] )?(lavador|limpador)/,
-  /reservatorio de expansao|reservatorio do liquido de (arrefecimento|resfriamento)/,
-  /vareta (de nivel |do nivel )?(de |do )?oleo/,
-  /reservatorio do fluido de freio/,
+  /(reservatorio|liquido|fluido) d[oe]s? (fluido |liquido )?(d[oe]s? )?(lavador|limpador)/,
+  /reservatorio de expansao|liquido de (arrefecimento|resfriamento)/,
+  /vareta (de nivel |do nivel |de verificacao )?(de |do )?oleo|vareta de verificacao/,
+  /fluido d[oe]s? freios?/,
   /bateria/,
-  /tampa (de abastecimento )?(de |do )?oleo|oleo do motor/,
+  /tampa (de abastecimento )?(de |do )?oleo|oleo do motor|bocal de enchimento/,
   /filtro (de ar|\/limpador de ar)/,
   /caixa de fusiveis/,
 ];
 const FLUID_TERMS: Term[] = [
-  [/capacidades de fluidos|capacidades e especificacoes/g, 8],
+  [/capacidades de fluidos|capacidades e especificacoes|abastecimentos/g, 8],
   [/fluidos e lubrificantes recomendados|lubrificantes recomendados|fluidos recomendados/g, 8],
   [/sae ?\d+w-? ?\d+/g, 4],
   [/api[ -]?s[lmnp]\b|dexos|acea|ilsac/g, 3],
@@ -173,7 +178,7 @@ export function classifyManualPages(pages: readonly string[]): ManualPages {
   texts.forEach((t, i) => {
     if (isIndex(t)) return;
     const title = weighted(t, FIGURE_TITLE);
-    if (title === 0) return;
+    if (title < MIN_FIGURE_TITLE) return;
     const here = legendItems(t);
     const next = isIndex(texts[i + 1] ?? "") ? 0 : legendItems(texts[i + 1] ?? "");
     const legend = Math.max(here, next);
