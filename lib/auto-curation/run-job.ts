@@ -183,8 +183,9 @@ export async function processJob(job: AutoCurationJob) {
 }
 
 function dailyLimit() {
-  const n = Number(process.env.AUTO_CURATION_DAILY_LIMIT ?? 50);
-  return Number.isFinite(n) && n > 0 ? n : 50;
+  // Plano gratuito da Groq: 100 chamadas/dia por modelo, ~4 por carro.
+  const n = Number(process.env.AUTO_CURATION_DAILY_LIMIT ?? 20);
+  return Number.isFinite(n) && n > 0 ? n : 20;
 }
 
 /**

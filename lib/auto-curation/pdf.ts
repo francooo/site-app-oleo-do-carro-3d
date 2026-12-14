@@ -28,7 +28,9 @@ export async function renderPageJpegBase64(bytes: Uint8Array, page: number): Pro
 }
 
 /** Texto das páginas pedidas, marcado com o número da página (rastreabilidade). */
-export function pagesForPrompt(pages: readonly string[], wanted: readonly number[], maxChars = 24_000) {
+// ~12 mil caracteres ≈ 4 mil tokens: cabe no limite de 8 mil tokens/min do
+// plano gratuito da Groq junto com a resposta.
+export function pagesForPrompt(pages: readonly string[], wanted: readonly number[], maxChars = 12_000) {
   let out = "";
   for (const n of wanted) {
     const t = pages[n - 1];

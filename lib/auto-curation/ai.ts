@@ -13,6 +13,8 @@ async function client() {
 /** JSON da resposta, mesmo quando o modelo embrulha em ```json ou texto. */
 export function parseJsonLoose<T>(raw: string | null | undefined): T | null {
   if (!raw) return null;
+  // Modelos com raciocínio (Qwen) podem mandar <think>…</think> antes.
+  raw = raw.replace(/<think>[\s\S]*?<\/think>/g, "");
   const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = fenced ? fenced[1] : raw;
   const start = body.search(/[[{]/);
@@ -35,11 +37,12 @@ export function parseJsonLoose<T>(raw: string | null | undefined): T | null {
 export type ManualCandidate = { title: string; url: string };
 
 export async function searchOwnerManual(car: AutoCurationCar): Promise<ManualCandidate[]> {
-  const { groq, SEARCH_MODEL } = await client();
+  const { groq, SEARCH_MODEL, webSearchParams } = await client();
   const versions = car.versions.length ? ` (versões: ${car.versions.join(", ")})` : "";
   const completion = await groq.chat.completions.create({
     model: SEARCH_MODEL,
     temperature: 0,
+    ...(webSearchParams(SEARCH_MODEL) as object),
     messages: [
       {
         role: "system",
@@ -50,7 +53,7 @@ export async function searchOwnerManual(car: AutoCurationCar): Promise<ManualCan
         role: "user",
         content: `Ache o manual do proprietário em PDF do ${carName(car)} ${car.fuel}${versions}, ano-modelo ${car.year} (ou o mais próximo da mesma geração).
 
-Responda só com JSON: {"manuals":[{"title":"nome do manual","url":"https://... (link direto do PDF, se houver)"}]} com até 5 itens, do mais confiável para o menos.`,
+Responda só com JSON: {"manuals":[{"title":"nome do manual","url":"https://... (link direto do PDF, se houver)"}]} com até 5 itens, do mais confiável para o menos. Prefira links que terminam em .pdf (arquivo do manual), não páginas que só exibem o manual.`,
       },
     ],
   });
@@ -93,6 +96,7 @@ export async function extractFluidsFromManual(
   const completion = await groq.chat.completions.create({
     model: CURATION_MODEL,
     temperature: 0,
+    max_completion_tokens: 3000,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: FLUID_SYSTEM },
@@ -154,10 +158,11 @@ Formato:
 export async function researchFluidsOnWeb(
   car: AutoCurationCar,
 ): Promise<(FluidExtraction & { source: ManualCandidate | null }) | null> {
-  const { groq, SEARCH_MODEL } = await client();
+  const { groq, SEARCH_MODEL, webSearchParams } = await client();
   const completion = await groq.chat.completions.create({
     model: SEARCH_MODEL,
     temperature: 0,
+    ...(webSearchParams(SEARCH_MODEL) as object),
     messages: [
       { role: "system", content: `${FLUID_SYSTEM}\n- Pesquise na web; prefira o manual do proprietário e o site da montadora. Informe a URL da fonte usada.` },
       {
@@ -205,7 +210,6 @@ export async function locateBayItems(
   const completion = await groq.chat.completions.create({
     model: VISION_MODEL,
     temperature: 0,
-    response_format: { type: "json_object" },
     messages: [
       {
         role: "user",
@@ -214,7 +218,7 @@ export async function locateBayItems(
             type: "text",
             text: `Esta é a página do manual do proprietário com a figura do compartimento do motor (vista de frente, capô aberto). Legenda da página:
 """
-${legendText.slice(0, 3000)}
+${legendText.slice(0, 2000)}
 """
 
 Localize na FIGURA o centro de cada item abaixo que aparecer nela, usando os números da legenda:
