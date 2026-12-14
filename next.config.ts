@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
   // service worker do Serwist não é gerado sob Turbopack (aviso esperado);
   // o cache offline é testado via `pnpm build && pnpm start`, não em dev.
   turbopack: {},
+  // Curadoria automática: binário nativo (render da figura do manual) não
+  // pode ir para o bundle — é carregado do node_modules no servidor.
+  serverExternalPackages: ["@napi-rs/canvas", "unpdf"],
 };
 
 export default withSerwist(nextConfig);

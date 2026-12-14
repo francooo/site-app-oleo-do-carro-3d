@@ -1,3 +1,4 @@
+import { autoCurationStateFor } from "@/lib/auto-curation/trigger";
 import { getPublishedCuration } from "@/lib/db/queries/curations";
 import type { Vehicle } from "@/lib/db/queries/vehicles";
 import {
@@ -143,6 +144,8 @@ export async function vehicleDetail(
     source: fluids.find((f) => f.source)?.source?.name ?? null,
     /** Há ficha técnica (mesmo sem mapa): muda o aviso do mapa vazio. */
     hasSheet: sheet != null,
+    /** Sem ficha: "building" = a IA está montando os dados (o app recarrega). */
+    autoCuration: sheet ? null : await autoCurationStateFor(vehicle),
     map,
     /** Cena 3D do cofre (lib/domain/engine-scene.ts), só quando há mapa. */
     scene: map ? scene : null,

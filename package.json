@@ -16,12 +16,14 @@
     "db:seed": "tsx --env-file=.env.local drizzle/seed.ts",
     "db:relink": "tsx --env-file=.env.local scripts/relink-vehicles.ts",
     "curate": "tsx --env-file=.env.local scripts/curation-assistant.ts",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "auto-curate:backfill": "tsx --env-file=.env.local scripts/auto-curation-backfill.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
     "@aws-sdk/client-s3": "^3.1101.0",
     "@aws-sdk/s3-request-presigner": "^3.1101.0",
+    "@napi-rs/canvas": "^1.2.1",
     "@neondatabase/serverless": "^1.1.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
@@ -36,7 +38,8 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "serwist": "^9.5.12",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

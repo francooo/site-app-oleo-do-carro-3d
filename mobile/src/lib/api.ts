@@ -206,6 +206,8 @@ export type VehicleDetail = {
   source: string | null;
   /** Há ficha técnica (mesmo sem mapa): muda o aviso do mapa vazio. */
   hasSheet: boolean;
+  /** Sem ficha: "building" = os dados estão sendo montados a partir do manual. */
+  autoCuration?: "building" | "failed" | null;
   map: BayMap | null;
   scene: EngineScene | null;
   fluids: FluidDetail[];

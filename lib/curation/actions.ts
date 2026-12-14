@@ -4,9 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import type { CurationDraft } from "@/lib/ai/curation-assistant";
 import { getCuratorSession } from "@/lib/auth/curator";
-import { engineDefFromCuration, upsertEngineCatalog } from "@/lib/catalog/engine-catalog";
-import { relinkAllVehicles } from "@/lib/catalog/relink";
-import { markCurationPublished, saveCurationDraft } from "@/lib/db/queries/curations";
+import { publishCurationCore } from "@/lib/curation/publish-core";
+import { saveCurationDraft } from "@/lib/db/queries/curations";
 import { type CurationFile, validateCuration } from "@/lib/domain/curation";
 
 // Server Functions da curadoria online. Alcançáveis por POST direto: toda
@@ -44,10 +43,7 @@ export async function publish(
   const errors = validateCuration(c);
   if (errors.length > 0) return { ok: false, errors };
 
-  await saveCurationDraft(c, email);
-  await upsertEngineCatalog(engineDefFromCuration(c));
-  await markCurationPublished(c, email);
-  const { changes } = await relinkAllVehicles();
+  const { changes } = await publishCurationCore(c, email);
   revalidatePath("/", "layout");
   return { ok: true, linked: changes.map((ch) => ch.car) };
 }

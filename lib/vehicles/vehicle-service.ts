@@ -7,6 +7,7 @@ import {
 } from "@/lib/db/queries/vehicles";
 import { parseVehicleInput } from "@/lib/domain/vehicle";
 import { isValidPlateFormat } from "@/lib/plate";
+import { requestAutoCuration } from "@/lib/auto-curation/trigger";
 import { linkVehicleEngine } from "@/lib/vehicles/engine-link";
 
 // Regras de cadastro, edição, confirmação e seleção do carro, usadas pelas
@@ -103,8 +104,9 @@ export async function confirmVehicleDataForUser(
   const vehicle = await getVehicleByIdForUser(userId, vehicleId);
   if (!vehicle)
     return { ok: false, error: "Veículo não encontrado.", notFound: true };
-  await linkVehicleEngine(userId, vehicle);
+  const engineId = await linkVehicleEngine(userId, vehicle);
   await confirmVehicleForUser(userId, vehicle.id);
+  if (!engineId) await requestAutoCuration(vehicle);
   await setSelectedVehicle(userId, vehicle.id);
   return { ok: true };
 }
@@ -120,7 +122,10 @@ export async function selectVehicleForUser(
   const vehicle = await getVehicleByIdForUser(userId, vehicleId);
   if (!vehicle)
     return { ok: false, error: "Veículo não encontrado.", notFound: true };
-  if (vehicle.confirmedAt) await linkVehicleEngine(userId, vehicle);
+  if (vehicle.confirmedAt) {
+    const engineId = await linkVehicleEngine(userId, vehicle);
+    if (!engineId) await requestAutoCuration(vehicle);
+  }
   await setSelectedVehicle(userId, vehicle.id);
   return { ok: true, confirmed: vehicle.confirmedAt != null };
 }

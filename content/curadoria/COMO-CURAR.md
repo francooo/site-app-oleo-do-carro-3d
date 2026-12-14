@@ -1,5 +1,14 @@
 # Como cadastrar um carro novo (curadoria)
 
+> **Desde dez/2026 a curadoria é automática.** Todo carro confirmado sem ficha
+> entra na *Curadoria automática* (painel no topo de `/curadoria`): a IA (Groq)
+> acha o PDF do manual do proprietário na web, extrai os fluidos, localiza os
+> itens na figura do cofre e **publica sozinha** (fonte `ai_extracted`, com URL
+> e citações no log do job). O cron `.github/workflows/auto-curation.yml`
+> reprocessa a cada 15 min o que falhar (3 tentativas). No painel dá para
+> **Reprocessar** ou **Revogar** (tira do ar sem apagar nada). O passo a passo
+> abaixo continua valendo só para **corrigir** um carro à mão.
+
 Tudo acontece em produção, em **https://fluidofacil.vercel.app/curadoria** —
 só para os e-mails em `CURATOR_EMAILS` (para os demais a página não existe).
 

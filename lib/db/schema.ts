@@ -106,6 +106,8 @@ export const sourceTypeEnum = pgEnum("source_type", [
   "licensed_db",
   "catalog",
   "curated",
+  /** Extraído por IA do manual do proprietário (curadoria automática). */
+  "ai_extracted",
 ]);
 
 // Tabelas de lookup em vez de enum — novos tipos aparecem conforme a
@@ -605,6 +607,52 @@ export const curations = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("curations_status_idx").on(table.status)],
+);
+
+// ---------------------------------------------------------------------------
+// Curadoria automática (lib/auto-curation): um job por carro-modelo-ano-motor
+// sem ficha. A IA busca o manual, extrai fluidos e pontos do cofre e publica
+// pelo mesmo caminho do botão "Publicar". Catálogo, não dado de usuário: o
+// job guarda só o que identifica o modelo (sem placa, dono ou km).
+// ---------------------------------------------------------------------------
+export const autoCurationStatusEnum = pgEnum("auto_curation_status", [
+  "queued",
+  "running",
+  "published",
+  "failed",
+  "revoked",
+]);
+
+export const autoCurationJobs = pgTable(
+  "auto_curation_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** marca|modelo-base|ano|cilindrada|combustível|turbo — um job por carro. */
+    dedupeKey: text("dedupe_key").notNull().unique(),
+    make: text("make").notNull(),
+    model: text("model").notNull(),
+    year: integer("year").notNull(),
+    engineDisplacement: text("engine_displacement").notNull(),
+    fuel: fuelTypeEnum("fuel").notNull(),
+    turbo: boolean("turbo").notNull().default(false),
+    /** Versões cadastradas (FIPE/digitadas), para a busca do manual. */
+    versions: jsonb("versions").$type<string[]>().notNull().default([]),
+    status: autoCurationStatusEnum("status").notNull().default("queued"),
+    attempts: integer("attempts").notNull().default(0),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull().defaultNow(),
+    lastError: text("last_error"),
+    engineCode: text("engine_code"),
+    layoutCode: text("layout_code"),
+    /** Manual usado: URL, hash e páginas. */
+    sources: jsonb("sources"),
+    /** Passos, citações e o que não foi achado (rastreabilidade). */
+    log: jsonb("log").$type<{ at: string; step: string; detail?: unknown }[]>().notNull().default([]),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("auto_curation_jobs_status_idx").on(table.status, table.nextRunAt)],
 );
 
 // ---------------------------------------------------------------------------
