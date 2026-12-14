@@ -2,6 +2,7 @@ import { getLookupForUser, rowToPlateVehicle } from "@/lib/db/queries/plate-look
 import { setSelectedVehicle } from "@/lib/db/queries/preferences";
 import { createVehicleFromPlateForUser } from "@/lib/db/queries/vehicles";
 import { displacementFromName, pickFipeVersion } from "@/lib/domain/plate-vehicle";
+import { requestAutoCuration } from "@/lib/auto-curation/trigger";
 import { linkVehicleEngine } from "@/lib/vehicles/engine-link";
 
 // "Sim, é o meu carro": regra única para a tela web (Server Action) e a API
@@ -64,7 +65,8 @@ export async function createVehicleFromLookupForUser(
       fipeCode: chosen?.code ?? plateVehicle.fipeCode,
       plateLookupId: row.id,
     });
-    await linkVehicleEngine(userId, vehicle!);
+    const engineId = await linkVehicleEngine(userId, vehicle!);
+    if (!engineId) await requestAutoCuration(vehicle!);
     await setSelectedVehicle(userId, vehicle!.id);
     return { ok: true, vehicleId: vehicle!.id };
   } catch (error) {

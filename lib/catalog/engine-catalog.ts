@@ -11,6 +11,7 @@ import {
   trimEngineMap,
 } from "@/lib/db/schema";
 import { planHotspots } from "@/lib/domain/bay-model";
+import { validateAutoCuration } from "@/lib/domain/auto-curation";
 import { type CurationFile, sheetFromCuration, validateCuration } from "@/lib/domain/curation";
 
 // Grava um motor no catálogo (fonte, layout, pontos do mapa, fluidos e
@@ -22,7 +23,7 @@ export type FluidDef = Omit<typeof engineFluids.$inferInsert, "engineId" | "sour
 export type EngineDef = {
   source: {
     name: string;
-    type: "manual";
+    type: "manual" | "ai_extracted";
     reference: string | null;
     verifiedAt: Date;
     verifiedBy: string;
@@ -142,8 +143,13 @@ export async function upsertEngineCatalog(def: EngineDef) {
 // pela ferramenta /curadoria e revisados no diff. Arquivo inválido barra o seed.
 // ---------------------------------------------------------------------------
 
-export function engineDefFromCuration(c: CurationFile): EngineDef {
-  const errors = validateCuration(c);
+export function engineDefFromCuration(
+  c: CurationFile,
+  opts: { auto?: boolean } = {},
+): EngineDef {
+  // Curadoria automática publica com o mínimo (decisão de produto); a feita
+  // à mão continua exigindo tudo.
+  const errors = opts.auto ? validateAutoCuration(c) : validateCuration(c);
   if (errors.length > 0) {
     throw new Error(`Curadoria ${c.layout.code} inválida: ${errors.join(" | ")}`);
   }
@@ -151,10 +157,10 @@ export function engineDefFromCuration(c: CurationFile): EngineDef {
   return {
     source: {
       name: c.source.name,
-      type: "manual",
+      type: opts.auto ? "ai_extracted" : "manual",
       reference: c.source.reference,
       verifiedAt: new Date(`${c.source.verifiedAt}T12:00:00Z`),
-      verifiedBy: "Curadoria Fluido Fácil",
+      verifiedBy: opts.auto ? "Curadoria automática (IA)" : "Curadoria Fluido Fácil",
     },
     engine: {
       code: c.engine.code,
@@ -168,11 +174,15 @@ export function engineDefFromCuration(c: CurationFile): EngineDef {
     layout: {
       code: c.layout.code,
       imageStoragePath: null,
-      description: `${c.layout.title} visto de frente, capô aberto (planta gerada da figura p.${c.layout.figurePage} do manual).`,
+      description:
+        c.layout.figurePage > 0
+          ? `${c.layout.title} visto de frente, capô aberto (planta gerada da figura p.${c.layout.figurePage} do manual).`
+          : `${c.layout.title} (figura do cofre não encontrada no manual).`,
     },
     hotspots: planHotspots(sheet).map((h) => ({ ...h, x: h.x.toFixed(2), y: h.y.toFixed(2) })),
     // `pages` é rastreabilidade da curadoria; não vai para engine_fluids.
-    fluids: c.fluids.map((f) => {
+    // engine_fluids.specification é obrigatório: fluido sem especificação fica de fora.
+    fluids: c.fluids.filter((f) => f.specification.trim()).map((f) => {
       const { pages, ...fluid } = f;
       void pages;
       return fluid;

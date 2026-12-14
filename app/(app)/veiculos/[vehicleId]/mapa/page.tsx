@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ScreenHeader } from "@/components/app-shell/screen-header";
+import { AutoRefresh } from "@/components/fluids/auto-refresh";
 import { EngineBayDiagram } from "@/components/fluids/engine-bay-diagram";
 import { FluidIcon } from "@/components/icons/fluids";
 import { cardClasses } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { VehicleContextBar } from "@/components/vehicle/vehicle-context-bar";
+import { autoCurationStateFor } from "@/lib/auto-curation/trigger";
 import { getPublishedCuration } from "@/lib/db/queries/curations";
 import { getLayoutVisuals, planEngine, planParts } from "@/lib/domain/bay-model";
 import { sheetFromCuration } from "@/lib/domain/curation";
@@ -25,7 +27,12 @@ export default async function MapaPage({ params }: { params: Promise<{ vehicleId
   const { vehicleId } = await params;
   const { vehicle, sheet, fluids } = await loadVehicleFluids(vehicleId);
   const layout = sheet?.layout;
+  // Sem ficha: a curadoria automática está montando (ou não achou o manual).
+  const autoState = sheet ? null : await autoCurationStateFor(vehicle);
   const sourceName = sheet?.fluids[0]?.source?.name ?? null;
+  const sourceUrl = sheet?.fluids[0]?.source?.reference?.startsWith("https://")
+    ? sheet.fluids[0].source.reference
+    : null;
   // Ficha de posições → cena 3D gerada e planta 2D (cofre sem foto curada).
   const published = layout ? await getPublishedCuration(layout.code) : null;
   const visuals = getLayoutVisuals(layout?.code, published ? sheetFromCuration(published) : null);
@@ -65,7 +72,22 @@ export default async function MapaPage({ params }: { params: Promise<{ vehicleId
             strokeWidth={2.2}
             aria-hidden="true"
           />
-          <span>Dados do {sourceName}. Na dúvida, confira no manual do seu carro.</span>
+          <span>
+            Dados do{" "}
+            {sourceUrl ? (
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent underline underline-offset-2"
+              >
+                {sourceName}
+              </a>
+            ) : (
+              sourceName
+            )}
+            . Na dúvida, confira no manual do seu carro.
+          </span>
         </p>
       ) : null}
 
@@ -106,13 +128,27 @@ export default async function MapaPage({ params }: { params: Promise<{ vehicleId
                   quando trocar e como verificar no seu {vehicle.model}.
                 </p>
               </>
+            ) : autoState === "building" ? (
+              <>
+                <AutoRefresh />
+                <p
+                  className="font-heading text-foreground-strong text-base font-bold"
+                  role="status"
+                >
+                  Estamos montando os dados do seu {vehicle.make} {vehicle.model}
+                </p>
+                <p className="text-foreground-muted mt-1">
+                  Estamos lendo o manual do proprietário para trazer os fluidos e o mapa do cofre.
+                  Isso leva alguns minutos e esta tela atualiza sozinha.
+                </p>
+              </>
             ) : (
               <>
                 <p className="font-heading text-foreground-strong text-base font-bold">
                   Ainda não temos os dados deste carro
                 </p>
                 <p className="text-foreground-muted mt-1">
-                  Seu {vehicle.make} {vehicle.model} entrou na nossa fila de curadoria. Enquanto
+                  Ainda não encontramos o manual do seu {vehicle.make} {vehicle.model}. Enquanto
                   isso, os guias abaixo valem para qualquer carro — confira sempre o manual do seu.
                 </p>
               </>

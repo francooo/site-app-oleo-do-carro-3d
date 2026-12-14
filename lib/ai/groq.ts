@@ -14,3 +14,9 @@ export const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 // frequência — trocar o padrão aqui não deve exigir tocar no restante do
 // código (mesmo racional de abstração de provedor da seção 6 do PRD).
 export const CURATION_MODEL = process.env.GROQ_CURATION_MODEL ?? "openai/gpt-oss-120b";
+
+// Curadoria automática: sistema da Groq com busca na web embutida (acha o
+// manual) e modelo com visão (localiza os itens na figura do cofre).
+export const SEARCH_MODEL = process.env.GROQ_SEARCH_MODEL ?? "groq/compound";
+export const VISION_MODEL =
+  process.env.GROQ_VISION_MODEL ?? "meta-llama/llama-4-scout-17b-16e-instruct";

@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useCallback, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useState, type ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Bay3D } from "@/components/bay-3d";
@@ -32,6 +32,18 @@ export default function Mapa() {
   const [selected, setSelected] = useState<FluidCode | null>(null);
   const [view, setView] = useState<"3d" | "flat">("3d");
   const [glFailed, setGlFailed] = useState(false);
+  // Curadoria automática em andamento: recarrega a cada 15 s (até 10 min)
+  // para a tela trocar sozinha quando os dados forem publicados.
+  const building = !!data && !data.hasSheet && data.autoCuration === "building";
+  useEffect(() => {
+    if (!building) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 10 * 60_000) clearInterval(timer);
+      else reload();
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [building, reload]);
 
   if (error) {
     return (
@@ -117,15 +129,19 @@ export default function Mapa() {
         </View>
       ) : (
         <Card style={{ gap: 6, borderColor: "rgba(196,122,44,0.4)" }}>
-          <Text style={text.strong}>
+          <Text style={text.strong} accessibilityLiveRegion="polite">
             {data.hasSheet
               ? "O mapa do cofre deste carro está sendo montado"
-              : "Ainda não temos os dados deste carro"}
+              : building
+                ? `Estamos montando os dados do seu ${v.make} ${v.model}`
+                : "Ainda não temos os dados deste carro"}
           </Text>
           <Text style={text.muted}>
             {data.hasSheet
               ? `A ficha já está pronta: abra cada fluido abaixo para ver qual usar, quanto cabe, quando trocar e como verificar no seu ${v.model}.`
-              : `Seu ${v.make} ${v.model} entrou na nossa fila de curadoria. Enquanto isso, os guias abaixo valem para qualquer carro — confira sempre o manual do seu.`}
+              : building
+                ? "Estamos lendo o manual do proprietário para trazer os fluidos e o mapa do cofre. Isso leva alguns minutos e esta tela atualiza sozinha."
+                : `Ainda não encontramos o manual do seu ${v.make} ${v.model}. Enquanto isso, os guias abaixo valem para qualquer carro — confira sempre o manual do seu.`}
           </Text>
         </Card>
       )}

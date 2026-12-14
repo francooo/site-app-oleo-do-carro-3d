@@ -43,6 +43,13 @@
       "when": 1796130322480,
       "tag": "0005_furry_mentallo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797197955888,
+      "tag": "0006_minor_banshee",
+      "breakpoints": true
     }
   ]
 }

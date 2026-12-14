@@ -1,0 +1,36 @@
+name: Curadoria automática
+
+# Roda a fila da curadoria automática em produção: carros sem ficha ganham
+# fluidos e mapa do cofre extraídos do manual pela IA. O cadastro já dispara
+# o job na hora; este cron reprocessa o que falhou ou passou do tempo.
+# Precisa do secret CRON_SECRET (igual ao da Vercel).
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL do site
+        default: https://fluidofacil.vercel.app
+      max:
+        description: Carros por execução (1–5)
+        default: "2"
+
+concurrency:
+  group: auto-curation
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Processar fila
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          URL: ${{ inputs.url || 'https://fluidofacil.vercel.app' }}
+          MAX: ${{ inputs.max || '2' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "Secret CRON_SECRET não configurado"; exit 0; fi
+          curl --fail-with-body -sS -X POST "$URL/api/cron/auto-curation?max=$MAX" \
+            -H "Authorization: Bearer $CRON_SECRET" --max-time 320

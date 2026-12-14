@@ -50,3 +50,21 @@ export async function listCurationQueue(): Promise<CurationQueueEntry[]> {
     versions: (r.versions ?? []).filter((v): v is string => !!v),
   }));
 }
+
+/**
+ * Combinações distintas de carro sem ficha (sem id, placa ou dono), para
+ * enfileirar na curadoria automática (backfill).
+ */
+export async function listUncuratedVehicles() {
+  return db
+    .selectDistinct({
+      make: vehicles.make,
+      model: vehicles.model,
+      year: vehicles.year,
+      version: vehicles.version,
+      engineDisplacement: vehicles.engineDisplacement,
+      fuel: vehicles.fuel,
+    })
+    .from(vehicles)
+    .where(and(isNull(vehicles.engineId), isNotNull(vehicles.confirmedAt)));
+}
