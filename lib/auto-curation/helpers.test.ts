@@ -47,3 +47,40 @@ describe("toFigureCoordinates", () => {
     expect(toFigureCoordinates(items, { x0: 0, y0: 0, x1: 5, y1: 5 })).toEqual(items);
   });
 });
+
+describe("busca do manual", async () => {
+  const { parseDuckDuckGoHtml, rankManualResults } = await import("./web-search");
+  const car = {
+    make: "Chevrolet",
+    model: "Cruze",
+    year: 2018,
+    engineDisplacement: "1.4",
+    fuel: "flex" as const,
+    turbo: false,
+    versions: [],
+  };
+
+  it("tira o redirecionamento e os anúncios", () => {
+    const html = `
+      <a class="result__a" href="https://duckduckgo.com/y.js?ad_domain=ebay.com">Anúncio</a>
+      <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fmeu.chevrolet.com.br%2Fm.pdf&amp;rut=x">PDF Cruze &#x27;18</a>`;
+    expect(parseDuckDuckGoHtml(html)).toEqual([
+      { url: "https://meu.chevrolet.com.br/m.pdf", title: "PDF Cruze '18" },
+    ]);
+  });
+
+  it("prefere o manual brasileiro do ano certo e descarta outro modelo", () => {
+    const ranked = rankManualResults(car, [
+      { url: "https://www.chevrolet.com/x/2018/Chevrolet/Cruze/2018-chevrolet-cruze-owners-manual.pdf", title: "Cruze Owner's Manual" },
+      { url: "https://www.chevrolet.com.br/x/cruze/manual-cruze-2013.pdf", title: "Cruze 2013" },
+      { url: "https://meu.chevrolet.com.br/x/2018/chevrolet/Cruze/pt/om_ng-chevrolet_Cruze_my18-pt_BR.pdf", title: "Introduction" },
+      { url: "https://mi.chevrolet.com.ar/x/2018/chevrolet/Cruze/es/om_ng-chevrolet_Cruze_my18-es_AR.pdf", title: "Manual" },
+      { url: "https://www.chevrolet.com/x/2018-chevrolet-silverado-owners-manual.pdf", title: "Silverado" },
+      { url: "https://meu.chevrolet.com.br/cruze-2018.html", title: "Cruze 2018 (não é PDF)" },
+    ]);
+    expect(ranked[0].url).toContain("my18-pt_BR");
+    expect(ranked[1].url).toContain("manual-cruze-2013");
+    expect(ranked.some((r) => r.url.includes("silverado"))).toBe(false);
+    expect(ranked.some((r) => r.url.endsWith(".html"))).toBe(false);
+  });
+});

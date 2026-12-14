@@ -35,6 +35,7 @@ import {
 } from "./ai";
 import { extractPagesText, pagesForPrompt, renderPageJpegBase64 } from "./pdf";
 import { fetchPublicPdf, type FetchedPdf } from "./safe-fetch";
+import { searchManualPdfs } from "./web-search";
 
 class FinalError extends Error {}
 
@@ -120,10 +121,20 @@ export async function processJob(job: AutoCurationJob) {
   try {
     await appendJobLog(job.id, { step: "inicio", detail: { tentativa: job.attempts } });
 
-    const candidates = await searchOwnerManual(car);
+    // 1º busca direta (sem IA, não gasta cota); 2º busca pela IA, de reserva.
+    let candidates: ManualCandidate[] = await searchManualPdfs(car).catch(() => []);
     await appendJobLog(job.id, { step: "busca_manual", detail: candidates });
-
-    const read = await readFirstUsableManual(job.id, car, candidates);
+    let read = await readFirstUsableManual(job.id, car, candidates);
+    if (!read) {
+      candidates = await searchOwnerManual(car).catch(async (error) => {
+        await appendJobLog(job.id, { step: "busca_manual_ia", detail: `falhou: ${error instanceof Error ? error.message : error}` });
+        return [];
+      });
+      if (candidates.length) {
+        await appendJobLog(job.id, { step: "busca_manual_ia", detail: candidates });
+        read = await readFirstUsableManual(job.id, car, candidates);
+      }
+    }
     let manual: ManualCandidate;
     let pages: ManualPages = { figurePage: 0, legendPage: 0, fluidPages: [] };
     let extraction: FluidExtraction;
@@ -143,7 +154,7 @@ export async function processJob(job: AutoCurationJob) {
       points = await locatePoints(job.id, read);
     } else {
       // Sem PDF utilizável: só os fluidos, pela busca na web (sem mapa).
-      const web = await researchFluidsOnWeb(car);
+      const web = await researchFluidsOnWeb(car).catch(() => null);
       if (!web?.source || fluidsFromExtraction(web.fluids).length === 0) {
         throw new Error("Nenhum manual ou fonte com os fluidos deste carro foi encontrado.");
       }

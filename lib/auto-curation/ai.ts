@@ -201,12 +201,25 @@ Responda só com JSON: {"source":{"title":string,"url":string},"cylinders":numbe
 // 3. Itens na figura do cofre (visão)
 // ---------------------------------------------------------------------------
 
+/** Como cada item costuma aparecer na legenda dos manuais. */
+const LEGEND_SYNONYMS: Record<string, string> = {
+  washer: "reservatório do fluido/líquido do lavador ou limpador do para-brisa",
+  coolant: "reservatório de expansão / do líquido de arrefecimento ou resfriamento",
+  oil_dipstick: "vareta (de nível) do óleo",
+  oil_cap: "tampa de abastecimento do óleo / \"óleo do motor\"",
+  brake: "reservatório do fluido de freio(s)",
+  air_filter: "filtro de ar / filtro-limpador de ar",
+  battery: "bateria (o bloco da bateria)",
+  battery_remote_terminal: "terminal positivo remoto / pontos de conexão da bateria / bornes para partida auxiliar",
+  fuse_box: "caixa de fusíveis do compartimento do motor",
+};
+
 export async function locateBayItems(
   jpegBase64: string,
   legendText: string,
 ): Promise<LocatedItem[]> {
   const { groq, VISION_MODEL } = await client();
-  const items = BAY_ITEMS.map((b) => `"${b.item}" = ${b.label}`).join("; ");
+  const items = BAY_ITEMS.map((b) => `- "${b.item}": ${LEGEND_SYNONYMS[b.item] ?? b.label}`).join("\n");
   const completion = await groq.chat.completions.create({
     model: VISION_MODEL,
     temperature: 0,
@@ -216,18 +229,20 @@ export async function locateBayItems(
         content: [
           {
             type: "text",
-            text: `Esta é a página do manual do proprietário com a figura do compartimento do motor (vista de frente, capô aberto). Legenda da página:
+            text: `Página do manual do proprietário com a figura do compartimento do motor (capô aberto). Os itens são indicados por NÚMEROS ligados por uma LINHA até a peça. Legenda (texto da página):
 """
 ${legendText.slice(0, 2000)}
 """
 
-Localize na FIGURA o centro de cada item abaixo que aparecer nela, usando os números da legenda:
+Passos:
+1. Pela legenda, descubra qual número corresponde a cada código abaixo (use só os que a legenda cita):
 ${items}
+2. Para cada número, siga a linha indicadora a partir do número até a PONTA da linha, que toca a peça. Dê a posição da PEÇA (ponta da linha), nunca a posição do número.
+3. Dê também o retângulo da figura (a foto/desenho do cofre, sem o texto da página).
 
-Coordenadas em % da IMAGEM INTEIRA da página: xPct 0 = borda esquerda, 100 = direita; yPct 0 = topo, 100 = base.
-Não inclua item que não aparece na figura. Responda só com JSON:
-{"figureBox":{"x0":number,"y0":number,"x1":number,"y1":number},"items":[{"item":string,"figureRef":number,"xPct":number,"yPct":number}]}
-"figureBox" = retângulo da figura do cofre na página, em %.`,
+Coordenadas em % da IMAGEM INTEIRA: xPct 0 = borda esquerda, 100 = direita; yPct 0 = topo, 100 = base.
+Responda só com JSON:
+{"figureBox":{"x0":number,"y0":number,"x1":number,"y1":number},"items":[{"item":string,"figureRef":number,"xPct":number,"yPct":number}]}`,
           },
           { type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpegBase64}` } },
         ],

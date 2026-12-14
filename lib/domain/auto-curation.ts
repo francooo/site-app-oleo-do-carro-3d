@@ -118,68 +118,80 @@ const norm = (s: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-const FIGURE_TERMS = [
-  /compartimento do motor/g,
-  /vista do (compartimento|cofre)/g,
-  /cofre do motor/g,
-  /sob o cap[oô]/g,
+// Termos com peso. Calibrado no manual real do Cruze 2018 (GM): a figura
+// fica numa página quase sem texto ("Visão geral do compartimento do
+// motor") e a legenda numerada vem na página seguinte.
+type Term = [RegExp, number];
+const FIGURE_TITLE: Term[] = [
+  [/visao geral do (compartimento do motor|cofre)/g, 10],
+  [/vista do (compartimento|cofre)/g, 8],
+  [/compartimento do motor/g, 2],
+  [/cofre do motor/g, 2],
 ];
-const LEGEND_TERMS = [
-  /reservatorio do (lavador|limpador)/g,
-  /reservatorio de expansao/g,
-  /vareta (de nivel )?do oleo/g,
-  /reservatorio do fluido de freio/g,
-  /bateria/g,
-  /tampa de abastecimento/g,
-  /filtro de ar/g,
+const LEGEND_ITEMS: RegExp[] = [
+  /reservatorio d[oe] (fluido|liquido)? ?(d[oe] )?(lavador|limpador)/,
+  /reservatorio de expansao|reservatorio do liquido de (arrefecimento|resfriamento)/,
+  /vareta (de nivel |do nivel )?(de |do )?oleo/,
+  /reservatorio do fluido de freio/,
+  /bateria/,
+  /tampa (de abastecimento )?(de |do )?oleo|oleo do motor/,
+  /filtro (de ar|\/limpador de ar)/,
+  /caixa de fusiveis/,
 ];
-const FLUID_TERMS = [
-  /capacidades?/g,
-  /lubrificantes?/g,
-  /fluidos? recomendados?/g,
-  /oleo do motor/g,
-  /viscosidade|sae ?\d+w-?\d+/g,
-  /dot ?[345]/g,
-  /aditivo|liquido de arrefecimento/g,
-  /plano de manutencao|revisoes? programadas?/g,
-  /\d+[.,]\d+ ?(litros|l\b)/g,
+const FLUID_TERMS: Term[] = [
+  [/capacidades de fluidos|capacidades e especificacoes/g, 8],
+  [/fluidos e lubrificantes recomendados|lubrificantes recomendados|fluidos recomendados/g, 8],
+  [/sae ?\d+w-? ?\d+/g, 4],
+  [/api[ -]?s[lmnp]\b|dexos|acea|ilsac/g, 3],
+  [/dot ?[345]/g, 4],
+  [/aditivo|liquido de arrefecimento|sistema de arrefecimento/g, 2],
+  [/oleo (do|para) motor/g, 2],
+  [/\d+[.,]\d+ ?(litros|l\b)/g, 2],
+  [/plano de manutencao|revisoes? programadas?/g, 2],
+  [/capacidades?/g, 1],
+  [/lavador/g, 1],
 ];
 
-const score = (text: string, terms: RegExp[]) =>
-  terms.reduce((n, re) => n + (text.match(re)?.length ?? 0), 0);
+const weighted = (text: string, terms: Term[]) =>
+  terms.reduce((n, [re, w]) => n + (text.match(re)?.length ?? 0) * w, 0);
+/** Quantos itens diferentes do cofre a página cita (legenda). */
+const legendItems = (text: string) => LEGEND_ITEMS.filter((re) => re.test(text)).length;
+/** Sumário e índice remissivo citam tudo: linhas pontilhadas "Fluido . . . . 245". */
+const isIndex = (text: string) => (text.match(/\. \. \. \./g)?.length ?? 0) >= 5;
 
 /**
  * Acha as páginas úteis do manual pelo texto. A figura do cofre é a página
- * que fala do compartimento do motor e tem a legenda dos itens; a legenda
- * costuma estar na mesma página ou na seguinte.
+ * com o título da vista do compartimento e a legenda dos itens na mesma
+ * página ou na seguinte. Páginas de fluidos vêm por relevância (a mais
+ * útil primeiro), porque o texto enviado à IA tem limite.
  */
 export function classifyManualPages(pages: readonly string[]): ManualPages {
   const texts = pages.map(norm);
   let figurePage = 0;
+  let legendPage = 0;
   let best = 0;
   texts.forEach((t, i) => {
-    const figure = score(t, FIGURE_TERMS);
-    if (figure === 0) return;
-    const legend = score(t, LEGEND_TERMS) + score(texts[i + 1] ?? "", LEGEND_TERMS) / 2;
-    const s = figure * 2 + legend;
-    if (legend >= 2 && s > best) {
+    if (isIndex(t)) return;
+    const title = weighted(t, FIGURE_TITLE);
+    if (title === 0) return;
+    const here = legendItems(t);
+    const next = isIndex(texts[i + 1] ?? "") ? 0 : legendItems(texts[i + 1] ?? "");
+    const legend = Math.max(here, next);
+    if (legend < 3) return;
+    // Página da figura tem pouco texto: bônus para página curta.
+    const s = title + legend * 2 + (t.length < 600 ? 4 : 0);
+    if (s > best) {
       best = s;
       figurePage = i + 1;
+      legendPage = next > here ? i + 2 : i + 1;
     }
   });
-  let legendPage = figurePage;
-  if (figurePage > 0) {
-    const here = score(texts[figurePage - 1], LEGEND_TERMS);
-    const next = score(texts[figurePage] ?? "", LEGEND_TERMS);
-    if (next > here) legendPage = figurePage + 1;
-  }
   const fluidPages = texts
-    .map((t, i) => ({ page: i + 1, s: score(t, FLUID_TERMS) }))
-    .filter((p) => p.s >= 3)
+    .map((t, i) => ({ page: i + 1, s: isIndex(t) ? 0 : weighted(t, FLUID_TERMS) }))
+    .filter((p) => p.s >= 6)
     .sort((a, b) => b.s - a.s)
-    .slice(0, 8)
-    .map((p) => p.page)
-    .sort((a, b) => a - b);
+    .slice(0, 6)
+    .map((p) => p.page);
   return { figurePage, legendPage, fluidPages };
 }
 
